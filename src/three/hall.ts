@@ -8,6 +8,14 @@ import { hash, rng } from '../lib/audience';
 export const FAR = 1, NEAR = 2;
 const NEAREST = 42; const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3();
 
+/** The same shape with corners closer than `cell` metres merged: for the many small figures in a very large hall. */
+function simpler(g: THREE.BufferGeometry, cell: number) {
+  const P = g.attributes.position, N = g.attributes.normal, T = g.attributes.uv, n = P.count, to = new Uint32Array(n), seen = new Map<string, number>(); const q = (v: number) => Math.round(v / cell);
+  for (let i = 0; i < n; i++) { const k = [q(P.getX(i)), q(P.getY(i)), q(P.getZ(i)), N.getZ(i) > 0 ? 1 : 0, T ? Math.floor(T.getX(i) * 10) : 0, T ? Math.floor(T.getY(i) * 10) : 0].join(); to[i] = seen.get(k) ?? i; if (to[i] === i) seen.set(k, i); }
+  const I = g.index, out: number[] = [], m = I ? I.count : n; for (let i = 0; i < m; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => to[I ? I.getX(i + k) : i + k]); if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+  const r = g.clone(); r.setIndex(out); return r;
+}
+
 export class HallModel {
   group = new THREE.Group(); seats: Seat[]; index: Map<string, number>;
   seatMat: THREE.ShaderMaterial; guestMat: THREE.ShaderMaterial[]; private lamp = { value: 0.9 }; private lit = { value: 1 }; screenMat: THREE.ShaderMaterial; beam: THREE.Mesh;
@@ -31,7 +39,8 @@ export class HallModel {
     this.state = new THREE.DataTexture(new Float32Array(n * 4), n, 1, THREE.RGBAFormat, THREE.FloatType); this.goal = new Float32Array(n * 3);
     this.seatMat = crowd({ screenW: w, screenY: hall.screenY, palette: hall.seat, state: this.state, weave: kit.tex['t-velvet'] }); this.guestMat = faces.map((t) => crowd({ screenW: w, screenY: hall.screenY, palette: hall.seat, sheet: t }));
     const sc = hall.pitch / 0.57; this.place = this.seats.map((s) => new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromAxisAngle(UP, s.yaw), new THREE.Vector3(sc, 1, 1)));
-    const make = (name: string, cap: number, mat: THREE.Material, layers: number[]) => { const g = props[name].clone(); g.setAttribute('aId', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1)); const m = new THREE.InstancedMesh(g, mat, cap); m.frustumCulled = false; m.layers.disableAll(); layers.forEach((l) => m.layers.enable(l)); m.count = 0; this.group.add(m); return m; };
+    const big = n > 600, plain = new Map<string, THREE.BufferGeometry>(); const shape = (name: string, far: boolean) => { if (!big || !far || !name.includes('far')) return props[name]; if (!plain.has(name)) plain.set(name, simpler(props[name], 0.05)); return plain.get(name)!; };
+    const make = (name: string, cap: number, mat: THREE.Material, layers: number[]) => { const g = shape(name, layers[0] === FAR && layers.length === 1).clone(); g.setAttribute('aId', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1)); const m = new THREE.InstancedMesh(g, mat, cap); m.frustumCulled = false; m.layers.disableAll(); layers.forEach((l) => m.layers.enable(l)); m.count = 0; this.group.add(m); return m; };
     const all = make('seat_far', n, this.seatMat, [FAR]); this.fill(all, this.place.map((m, i) => [m, i])); this.fine = make('seat', NEAREST, this.seatMat, [NEAR]); this.rough = make('seat_far', n, this.seatMat, [NEAR]);
     for (let k = 0; k < faces.length; k++) this.people.push(make('sitfar' + k, n, this.guestMat[k], [FAR]), make('sit' + k, NEAREST, this.guestMat[k], [NEAR]), make('sitfar' + k, n, this.guestMat[k], [NEAR]));
     // light from the projection window to the screen
@@ -51,10 +60,11 @@ export class HallModel {
 
   private fill(m: THREE.InstancedMesh, list: [THREE.Matrix4, number][]) { const id = m.geometry.getAttribute('aId') as THREE.InstancedBufferAttribute; m.count = Math.min(list.length, id.count); for (let j = 0; j < m.count; j++) { m.setMatrixAt(j, list[j][0]); id.setX(j, list[j][1]); } m.instanceMatrix.needsUpdate = true; id.needsUpdate = true; }
   /** Full detail goes to the chairs and people around you, the rest of the hall is lighter. */
+  /** Whether the viewer has turned round. Until then nothing behind them is drawn. */ private around = false; look(v: boolean) { if (v !== this.around) { this.around = v; const p = this.at.clone(); this.at.set(0, -99, 0); this.focus(p); } }
   focus(p: THREE.Vector3) {
     if (p.distanceToSquared(this.at) < 0.09) return; this.at.copy(p); const near = (x: number, z: number) => (x - p.x) ** 2 + (z - p.z) ** 2 * (z > p.z ? 2.5 : 0.55) < 9.5;
-    const a: [THREE.Matrix4, number][] = [], b: [THREE.Matrix4, number][] = []; this.seats.forEach((s, i) => (near(s.x, s.z) && a.length < NEAREST ? a : b).push([this.place[i], i])); this.fill(this.fine, a); this.fill(this.rough, b);
-    for (let k = 0; k < this.guestMat.length; k++) { const c: [THREE.Matrix4, number][] = [], d: [THREE.Matrix4, number][] = []; for (const g of this.guests) if (g.k === k) (near(this.seats[g.i].x, this.seats[g.i].z) && c.length < NEAREST ? c : d).push([g.m, g.seed]); this.fill(this.people[k * 3 + 1], c); this.fill(this.people[k * 3 + 2], d); }
+    const a: [THREE.Matrix4, number][] = [], b: [THREE.Matrix4, number][] = []; const seen = (z: number) => this.around || z < p.z + 1.6; this.seats.forEach((s, i) => seen(s.z) && (near(s.x, s.z) && a.length < NEAREST ? a : b).push([this.place[i], i])); this.fill(this.fine, a); this.fill(this.rough, b);
+    for (let k = 0; k < this.guestMat.length; k++) { const c: [THREE.Matrix4, number][] = [], d: [THREE.Matrix4, number][] = []; for (const g of this.guests) if (g.k === k && seen(this.seats[g.i].z)) (near(this.seats[g.i].x, this.seats[g.i].z) && c.length < NEAREST ? c : d).push([g.m, g.seed]); this.fill(this.people[k * 3 + 1], c); this.fill(this.people[k * 3 + 2], d); }
   }
   setAudience(taken: ReadonlySet<string>, seed: string) {
     const r = rng(hash(seed + this.hall.id)); this.guests = [];
