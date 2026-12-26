@@ -3,7 +3,7 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomInt } from 'node:crypto';
-import { hallOf, seatsOf, MAX_PARTY } from '../src/lib/layout.ts';
+import { CINEMAS, hallOf, seatsOf, MAX_PARTY } from '../src/lib/layout.ts';
 import { findShow, isOpen, showsOn, openDays, FILMS } from '../src/lib/programme.ts';
 import { cleanPhone } from '../src/lib/booking.ts';
 
@@ -75,7 +75,8 @@ export function serve(desk: ReturnType<typeof open>) {
     try {
       const u = new URL(req.url!, 'http://x'); const p = u.pathname.split('/').filter(Boolean); const at = `${req.method} ${p[0] ?? ''}`;
       if (req.method === 'OPTIONS') return send(204, {});
-      if (at === 'GET programme') return send(200, { films: FILMS, days: openDays().map((d) => ({ day: d, shows: showsOn(d) })) });
+      if (at === 'GET programme') { const c = CINEMAS.find((x) => x.id === (p[1] ?? 'century')); if (!c) throw new Http(404, 'no_such_cinema'); return send(200, { cinema: c.id, films: FILMS, days: openDays(c.id).map((d) => ({ day: d, shows: showsOn(d, c.id) })) }); }
+      if (at === 'GET cinemas') return send(200, CINEMAS.map(({ id, name, am, area, at, posted, halls }) => ({ id, name, am, area, at, posted, halls: halls.map((h) => ({ id: h.id, no: h.no, seats: seatsOf(h).length })) })));
       if (at === 'GET shows' && p[2] === 'seats') return send(200, { taken: desk.taken(p[1], u.searchParams.get('holder') ?? '') });
       if (at === 'PUT holds') return send(200, desk.hold(await body(req)));
       if (at === 'DELETE holds' && p[1]) return send(200, desk.release(p[1]));
@@ -91,5 +92,5 @@ export function serve(desk: ReturnType<typeof open>) {
 
 if (import.meta.main ?? process.argv[1]?.endsWith('server/index.ts')) {
   const port = Number(process.env.PORT ?? 8787);
-  serve(open(process.env.DB ?? 'century.db')).listen(port, () => console.log(`Century booking desk on :${port}`));
+  serve(open(process.env.DB ?? 'cinemato.db')).listen(port, () => console.log(`Booking desk on :${port}`));
 }

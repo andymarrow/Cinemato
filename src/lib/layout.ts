@@ -1,11 +1,21 @@
-import halls from '../../shared/halls.json' with { type: 'json' };
+import list from '../../shared/cinemas.json' with { type: 'json' };
 
-export type Hall = (typeof halls)[number];
-export type HallId = 'C1' | 'C2' | 'C3';
+export type CinemaId = 'century' | 'gast' | 'garad' | 'alem' | 'addis' | 'ambassador' | 'ethiopia';
+export type HallId = string;
+export interface Hall {
+  id: HallId; /** The number on the door. */ no: string; blocks: number[]; rows: number; pitch: number; rowDepth: number; aisle: number; firstRow: number; curve: number; screenW: number; screenY: number; height: number; rearWalk: number;
+  /** Middle of the hall, and how far behind the front halls it lies. */ x: number; set: number; /** Passage that leads to a hall further back. */ via?: number; /** Steepest step between rows. */ rake?: number; price?: number;
+  look: Record<string, string>; /** Fabric, shell, metal, headrest. */ seat: string[]; cinema: CinemaId; /** Height of the cinema floor. */ lv: number;
+}
+export interface Cinema {
+  id: CinemaId; name: string; am: string; short?: string; area: string; areaAm: string; at: number[]; half: number; back: number; lv: number; top: number; /** Half the width and the height of the front. */ face: number[]; front: number[][]; /** What the camera frames from the street: width, height, middle. */ shot: number[]; /** Side walls: where, from, to, height. */ sides: number[][]; /** Their colour. */ render: string;
+  /** Times copied from what the cinema itself posted. */ posted: boolean; price: number; tint: string; halls: Hall[];
+}
 export interface Seat { id: string; row: number; col: number; block: number; x: number; y: number; z: number; yaw: number }
 
-export const HALLS = halls as Hall[];
-export const LOBBY_Y = 14;
+export const CINEMAS = (list as unknown as Cinema[]).map((c) => ({ ...c, halls: c.halls.map((h) => ({ ...h, cinema: c.id, lv: c.lv })) }));
+export const HALLS: Hall[] = CINEMAS.flatMap((c) => c.halls);
+export const cinemaOf = (id: string) => CINEMAS.find((c) => c.id === id) ?? CINEMAS[0];
 export const LOBBY_Z = -12;
 export const SCREEN_RATIO = 2.39;
 export const EYE = 1.18;
@@ -14,14 +24,14 @@ export const MAX_PARTY = 6;
 export const hallOf = (id: string) => HALLS.find((h) => h.id === id)!;
 
 // Must match rise()/tier()/hall_dims() in blender/common.py.
-export const rise = (r: number) => (r === 0 ? 0 : Math.min(0.36, 0.1 + 0.035 * r));
-export const tier = (r: number) => { let y = 0; for (let i = 1; i <= r; i++) y += rise(i); return y; };
+export const rise = (r: number, h?: { rake?: number }) => (r === 0 ? 0 : Math.min(h?.rake ?? 0.36, 0.1 + 0.035 * r));
+export const tier = (r: number, h?: { rake?: number }) => { let y = 0; for (let i = 1; i <= r; i++) y += rise(i, h); return y; };
 
 export function dims(h: Hall) {
   const seatsW = h.blocks.reduce((a, b) => a + b, 0) * h.pitch + (h.blocks.length - 1) * h.aisle;
   const length = h.firstRow + (h.rows - 1) * h.rowDepth + 0.75 + h.rearWalk;
-  const top = tier(h.rows - 1);
-  return { seatsW, width: seatsW + 1.5, length, top, origin: [h.x, LOBBY_Y - top, LOBBY_Z - length] as const };
+  const top = tier(h.rows - 1, h);
+  return { seatsW, width: seatsW + 1.5, length, top, origin: [h.x, h.lv - top, LOBBY_Z - h.set - length] as const };
 }
 
 const cache = new Map<string, Seat[]>();
@@ -35,7 +45,7 @@ export function seatsOf(h: Hall): Seat[] {
     h.blocks.forEach((n, block) => {
       for (let c = 0; c < n; c++, col++) {
         const sx = x + (c + 0.5) * h.pitch;
-        out.push({ id: String.fromCharCode(65 + r) + (col + 1), row: r, col, block, x: sx, y: tier(r), z: h.firstRow + r * h.rowDepth - (sx * sx) / (2 * h.curve), yaw: Math.atan(sx / h.curve) });
+        out.push({ id: String.fromCharCode(65 + r) + (col + 1), row: r, col, block, x: sx, y: tier(r, h), z: h.firstRow + r * h.rowDepth - (sx * sx) / (2 * h.curve), yaw: Math.atan(sx / h.curve) });
       }
       x += n * h.pitch + h.aisle;
     });
@@ -78,4 +88,11 @@ export function pickBlock(h: Hall, taken: ReadonlySet<string>, n: number, at?: S
     }
   }
   return best;
+}
+
+/** The aisle that leads to a seat: where it runs, and what to call it. */
+export function aisleTo(h: Hall, seat: Seat): { x: number; side: 'left' | 'centre' | 'right' } {
+  const xs: number[] = []; let x = -dims(h).seatsW / 2; h.blocks.forEach((b, i) => { x += b * h.pitch; if (i < h.blocks.length - 1) { xs.push(x + h.aisle / 2); x += h.aisle; } });
+  const near = xs.filter((_, i) => i === seat.block - 1 || i === seat.block), best = (near.length ? near : xs).reduce((a, b) => (Math.abs(b - seat.x) < Math.abs(a - seat.x) ? b : a));
+  return { x: best, side: Math.abs(best) < 0.3 ? 'centre' : best < 0 ? 'left' : 'right' };
 }

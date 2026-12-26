@@ -5,10 +5,12 @@ import numpy as np
 from mathutils import Vector, Matrix
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'public', 'assets')
+ID = os.environ.get('CINEMA', '')          # which cinema; empty for things they all share
+OUT = os.path.join(ROOT, 'public', 'assets', ID)
 TMP = os.environ.get('BAKE_TMP', '/tmp/century-bake')
 os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
-HALLS = json.load(open(os.path.join(ROOT, 'shared', 'halls.json')))
+CINEMAS = json.load(open(os.path.join(ROOT, 'shared', 'cinemas.json'))); HERE = next((c for c in CINEMAS if c['id'] == ID), None)
+HALLS = HERE['halls'] if HERE else [h for c in CINEMAS for h in c['halls']]
 SCREEN_RATIO = 2.39
 
 def V(x, y, z): return Vector((x, -z, y))
@@ -165,10 +167,16 @@ def preview(path, eye, look, fov=50, w=900, h=600, samples=48):
     s.render.resolution_x = w; s.render.resolution_y = h; s.cycles.samples = samples; s.cycles.use_denoising = True
     s.render.filepath = path; bpy.ops.render.render(write_still=True)
 
+def front(half, top):
+    """The face of the building without perspective, cut out of the sky: it dresses the small model on the city map."""
+    s = bpy.context.scene; cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); s.collection.objects.link(co); cam.type = 'ORTHO'; cam.ortho_scale = max(half * 2, top); co.location = V(0, top / 2, 200); co.rotation_euler = (math.pi / 2, 0, 0); cam.clip_end = 1000; s.camera = co
+    k = 640 / cam.ortho_scale; s.render.resolution_x = round(half * 2 * k); s.render.resolution_y = round(top * k); s.cycles.samples = 24; s.cycles.use_denoising = True; s.render.film_transparent = True; s.render.image_settings.color_mode = 'RGBA'; s.render.filepath = f'{TMP}/{ID}_front.png'; bpy.ops.render.render(write_still=True)
+    from PIL import Image; Image.open(f'{TMP}/{ID}_front.png').save(f'{OUT}/front.webp', quality=82, method=6)
+
 # ---- hall layout, mirrored in src/lib/layout.ts ----
-def rise(r): return 0 if r == 0 else min(.36, .10 + .035 * r)
-def tier(r): return sum(rise(i) for i in range(1, r + 1))
+def rise(r, h={}): return 0 if r == 0 else min(h.get('rake', .36), .10 + .035 * r)
+def tier(r, h={}): return sum(rise(i, h) for i in range(1, r + 1))
 def hall_dims(h):
     seats = sum(h['blocks']); w = seats * h['pitch'] + (len(h['blocks']) - 1) * h['aisle']
     L = h['firstRow'] + (h['rows'] - 1) * h['rowDepth'] + .75 + h['rearWalk']
-    return dict(seatsW=w, W=w + 1.5, L=L, top=tier(h['rows'] - 1))
+    return dict(seatsW=w, W=w + 1.5, L=L, top=tier(h['rows'] - 1, h))

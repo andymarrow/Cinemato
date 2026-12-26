@@ -1,4 +1,4 @@
-"""Three original, seamless mood loops for the screens. No studio artwork is used:
+"""Five original, seamless mood loops for the screens. No studio artwork is used:
 drop a licensed trailer in public/assets/film-<id>.webm to replace one."""
 import sys, subprocess; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from common import *
@@ -140,8 +140,63 @@ def birds():
             sq = 1 - .3 * math.exp(-((min(f, 1 - f)) / .035) ** 2); o.location = V(x - 3, y * 1 - rad * (1 - sq), .9 * math.sin(i * 2)); o.scale = (1 / math.sqrt(sq),) * 2 + (sq,)
     return frame
 
+def kifle():
+    """A street in the old town after rain: shuttered shops, string lights, a blue evening."""
+    r = random.Random(12); fog = ('#3f5fa6', .34); world(hexlin('#4a68b4'), .16); S = 16.
+    F = lambda n, c, **k: fmat(n, c, fog, 8, 84, power=1.1, **k); walls = [F('w%d' % i, c) for i, c in enumerate(['#6f8fae', '#b98a5e', '#8aa08a', '#c9b48c', '#9c5a48'])]; dark = F('dark', '#1a1c26'); wet = F('wet', '#11141d', rough=.12); tin = F('tin', '#565d6b'); wood = F('wood', '#4a3224'); warm = F('warm', '#ffa04a', emit=1.7); cool = F('cool', '#6fa4f0', emit=.9); bulb = F('bulb', '#ffd9a0', emit=16)
+    m = Mesh(); z = 0.; k = 0; fronts = [4.4, 3.4, 4.9, 3.3]
+    for s in (-1, 1):
+        z = 0.; k = 0
+        for w in fronts:
+            h = r.uniform(3.6, 6.8); x = s * 4.1; w_ = walls[(k + (s > 0) * 2) % 5]; a, b = -z - w + .06, -z; m.box(*sorted((x, x + s * 5)), 0, h, a, b, w_); m.box(*sorted((x - s * .5, x + s * 5)), h, h + .16, a - .1, b + .1, tin)
+            lit = (k * 3 + (s > 0)) % 4 != 1; c = (a + b) / 2; m.box(*sorted((x - s * .05, x)), .1, 2.5, c - w * .32, c + w * .32, warm if lit else dark); [m.box(*sorted((x - s * .1, x)), .1, 2.5, c + q * w * .32 - .06, c + q * w * .32 + .06, wood) for q in (-1, -.33, .33, 1)]; m.box(*sorted((x - s * 1.2, x)), 2.72, 2.8, c - w * .4, c + w * .4, tin)
+            if h > 5: [m.box(*sorted((x - s * .05, x)), 3.6, 4.8, c + q - .4, c + q + .4, cool if (k + i) % 3 == 0 else warm if i else dark) for i, q in enumerate((-w * .24, w * .24))]
+            z += w; k += 1
+    m.box(-4.1, -2.9, 0, .16, -S, 0, tin); m.box(2.9, 4.1, 0, .16, -S, 0, tin)
+    for i in range(3):
+        zz = -2.5 - i * S / 3
+        for j in range(15): u = j / 14; m.box(-4 + 8 * u - .035, -4 + 8 * u + .035, 5.0 - 1.1 * math.sin(math.pi * u) - .05, 5.0 - 1.1 * math.sin(math.pi * u) + .05, zz - .035, zz + .035, bulb)
+        for j in range(14): u, v = j / 14, (j + 1) / 14; y0, y1 = 5.05 - 1.1 * math.sin(math.pi * u), 5.05 - 1.1 * math.sin(math.pi * v); m.poly([(-4 + 8 * u, y0, zz), (-4 + 8 * v, y1, zz), (-4 + 8 * v, y1 + .02, zz), (-4 + 8 * u, y0 + .02, zz)], dark)
+    o = m.build('seg'); [inst(o, (0, 0, -j * S)) for j in range(-1, 7)]; g = Mesh(); g.poly([(-20, 0, 30), (20, 0, 30), (20, 0, -130), (-20, 0, -130)], wet); g.build('g')
+    drop = Mesh(); drop.box(-.004, .004, 0, .34, -.004, .004, F('rain', '#a8c4ff', emit=.9)); d = drop.build('drop'); d.location = V(0, -40, 0); rain = [(inst(d, (0, 0, 0)), r.uniform(-4, 4), r.random(), r.uniform(2, 13)) for _ in range(170)]
+    c = cam(56, (13, 1.6)); sun('#7f9cff', 1.1, (38, 0, 12), .5)
+    def frame(t):
+        z = -t * S; aim(c, (.5 * math.sin(6.283 * t), 1.65, z), (.2, 2.3, z - 14), .006 * math.sin(6.283 * t))
+        for q, x, p, dz in rain: q.location = V(x, 6 * (1 - (p + t * 6) % 1), z - dz)
+    return frame
+
+def mayaye():
+    """Highland ridges at the golden hour, flat-topped trees and grass in the wind."""
+    r = random.Random(21); fog = ('#ffb870', .74); world(hexlin('#ffc98c'), .7); S = 40.
+    F = lambda n, c, a=26, b=330, **k: fmat(n, c, fog, a, b, power=.62, **k); ridge = [F('r%d' % i, c) for i, c in enumerate(['#7a5a34', '#6d5540', '#5d5566', '#566080'])]; field = F('field', '#b98a34'); leaf = F('leaf', '#4b5a26'); bark = F('bark', '#3a271a'); straw = [F('s%d' % i, c) for i, c in enumerate(['#e0b04c', '#c98f34', '#8f7a34'])]; disc = fmat('disc', '#fff0c4', fog, 900, 1000, emit=3.2)
+    m = Mesh()
+    for i, (z, y, amp, T_) in enumerate(((-60, .5, 5, 1), (-110, 5, 11, 2), (-180, 12, 20, 2), (-270, 24, 30, 1))):      # every ridge repeats, at a pace that makes the loop close
+        W_ = S * (1 + i) * 1.0; ph = [r.uniform(0, 6.283) for _ in range(5)]; f = lambda x: y + amp * (.5 * math.sin(6.283 * x / W_ + ph[0]) + .3 * math.sin(2 * 6.283 * x / W_ + ph[1]) + .14 * math.sin(5 * 6.283 * x / W_ + ph[2]) + .06 * math.sin(11 * 6.283 * x / W_ + ph[3])); R_ = Mesh(); X = np.linspace(-400, 400, 801)
+        for a, b in zip(X[:-1], X[1:]): R_.poly([(a, -20, z), (b, -20, z), (b, f(b), z), (a, f(a), z)], ridge[i])
+        globals().setdefault('_rid', {})[i] = (R_.build('ridge%d' % i), W_)
+    gr = Mesh(); gr.poly([(-300, 0, 30), (300, 0, 30), (300, 0, -70), (-300, 0, -70)], field); gr.build('field'); t0 = Mesh(); t0.cyl(0, 0, 0, 3.4, .2, bark, 9, .13)
+    for a in range(6): u = a / 6 * 6.283; t0.poly([(-.08, 3.2, 0), (.08, 3.2, 0), (math.cos(u) * 2.4 + .05, 5.0, math.sin(u) * 1.6), (math.cos(u) * 2.4 - .05, 5.0, math.sin(u) * 1.6)], bark)
+    tr = t0.build('trunk'); tr.location = V(0, -60, 0); cr = ico(1, 3, leaf, .10, r); cr.location = V(0, -60, 0)
+    for x, z, s in ((4, -13, 1.35), (21, -27, 1.5), (30, -20, 1.1), (13, -44, 1.9)):
+        for k in range(-3, 5):
+            X = x + k * S; inst(tr, (X, 0, z), (0, 0, 0), s)
+            for dx, dy, dz, a, b in ((0, 5.3, 0, 3.2, .62), (1.9, 4.9, .5, 1.9, .5), (-2.0, 5.0, -.3, 1.8, .48)): inst(cr, (X + dx * s, dy * s, z + dz * s), (0, 0, 0), (a * s, a * s * .8, b * s))
+    bl = []
+    for i in range(3): b = Mesh(); [b.poly([(q - .018, 0, 0), (q + .018, 0, 0), (q + e, h, .1), (q + e, h, .1)], straw[i]) for q, h, e in [(r.uniform(-.35, .35), r.uniform(.6, 1.25), r.uniform(-.2, .3)) for _ in range(26)]]; o = b.build('b%d' % i); o.location = V(0, -60, 0); bl.append(o)
+    gs = []
+    for i in range(420):
+        x, z = r.uniform(0, S), 7 - 26 * r.random() ** 1.7
+        for k in range(-1, 2): gs.append((inst(bl[i % 3], (x + k * S, 0, z), (0, 0, 0), r.uniform(.7, 1.3)), x))
+    q = ico(9, 4, disc); q.location = V(0, 30, -330); sun('#ffc37a', 5, (-74, 0, 12), .04); sun('#8fa6ff', .5, (30, 0, 0), .6); c = cam(44, (17, 1.8)); rid = globals()['_rid']; back = [(o, w) for o, w in rid.values()]
+    def frame(t):
+        x = t * S; aim(c, (x, 1.75 + .08 * math.sin(6.283 * t), 14), (x + 2.5, 4.6, -20)); q.location = V(x + 34, 38, -330)
+        for i, (o, w) in enumerate(back): o.location = V(x * (1 - [1, 0, 0, 0][i]) if i else 0, 0, 0)
+        for o, x0 in gs: o.rotation_euler = (0, .16 * math.sin(6.283 * (t * 2 - x0 / S * 2)), 0)
+    return frame
+
+FILMS = ['doomsday', 'jumanji', 'birds', 'kifle', 'mayaye']
 if __name__ == '__main__':
-    for name in [a for a in sys.argv if a in ('doomsday', 'jumanji', 'birds')] or ['doomsday', 'jumanji', 'birds']:
+    for name in [a for a in sys.argv if a in FILMS] or FILMS:
         reset(); frame = globals()[name](); s = bpy.context.scene; s.render.resolution_x, s.render.resolution_y = W, H; s.cycles.samples = 10; s.cycles.max_bounces = 3; s.cycles.diffuse_bounces = 2; s.cycles.use_denoising = True; s.render.use_persistent_data = True
         s.view_settings.view_transform = 'Standard'; quick = '--quick' in sys.argv; d = f'{TMP}/{name}'; os.makedirs(d, exist_ok=True)
         for f in ([0, 72] if quick else range(N)):

@@ -1,16 +1,11 @@
-"""The three auditoriums. Each gets two light bakes: house lights, and a pure
+"""The auditoriums of one cinema: CINEMA=century python3 blender/halls.py [hall ...]. Each gets two light bakes: house lights, and a pure
 white screen. The app mixes them live, tinting the second with the film."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from common import *
-
-STYLE = {  # wall fabric, panel fabric, carpet, wall wash light, ceiling
-  'C1': dict(wall='#2f45b8', panel='#4a62e0', carpet='#b8402e', wash='#dfe8ff', ceil='#2a2f52', drape='#26389c'),
-  'C2': dict(wall='#8a2630', panel='#b63a3c', carpet='#3a3644', wash='#ffe0c4', ceil='#3a2830', drape='#7a1f28'),
-  'C3': dict(wall='#4d2f96', panel='#7048c4', carpet='#463a70', wash='#f0e2ff', ceil='#302650', drape='#40257c'),
-}
+T_ = tier
 
 def build(h):
-    st = STYLE[h['id']]; d = hall_dims(h); W, L, top = d['W'] / 2, d['L'], d['top']; H = h['height']; k = h['id']; r_ = random.Random(3)
+    st = h['look']; style = h.get('style'); tier = lambda r: T_(r, h); d = hall_dims(h); W, L, top = d['W'] / 2, d['L'], d['top']; H = h['height']; k = h['id']; r_ = random.Random(3)
     wall = mat('wall', st['wall']); panel = mat('panel', st['panel']); carpet = mat('carpet', st['carpet']); ceil = mat('ceil', st['ceil']); drape = mat('drape', st['drape'])
     black = mat('black', '#0c0c0f'); dark = mat('dark', '#202026'); metal = mat('metal', '#8b8f96'); brass = mat('brass', '#c49a4e'); cloud = mat('cloud', '#cfc9c0'); wood = mat('wood', '#8a5c3a')
     wash = mat('wash', st['wash'], emit=34); step = mat('step', '#ffd9ae', emit=14); down = mat('down', '#ffe9cf', emit=190); exit_ = mat('exit', '#46e08a', emit=5); cove = mat('hcove', '#ffd6a6', emit=30)
@@ -38,8 +33,17 @@ def build(h):
         rail(tier(1) + .92, front(1), front(rows - 1), tier(rows - 1) + .92)
         for i in range(npan):
             z0 = 1.8 + i * pl; zc = z0 + pl / 2; fy = 0 if zc < front(1) else tier(min(rows - 1, int((zc - front(0)) / rd))); hi = min(H - .55, fy + 3.4 + 1.5 * (i % 3 == 1) + .7 * (i % 3 == 2)); a, b = sorted((x - sx * .10, x - sx * .26))
-            for j in range(3):   # each panel is three upholstered strips
-                za, zb = z0 + .06 + j * (pl - .30) / 3, z0 + .06 + (j + 1) * (pl - .30) / 3 - .025; m.box(a, b, fy + 1.15, hi, za + .02, zb - .02, panel, ''); a2, b2 = sorted((x - sx * .10, x - sx * .245)); m.box(a2, b2, fy + 1.13, hi + .02, za, zb, panel, '')
+            if style == 'stripes':     # tall alternating strips, floor to ceiling
+                m.box(*sorted((x - sx * .04, x - sx * .22)), fy + 1.0, H - .5, z0 + .05, z0 + pl * .46, panel, '')
+                for j in range(3): m.box(*sorted((x - sx * .04, x - sx * .13)), fy + 1.0, H - .5, z0 + pl * .50 + j * pl * .16, z0 + pl * .63 + j * pl * .16, wall, '')
+                hi = fy + 3.2
+            elif style == 'angles':    # red shards that lean against each other on a black wall
+                for (za, zb, zc_, y1_, y2_) in ((.02, .52, .10, 3.3, 1.9), (.40, .98, .92, 2.3, 4.1), (.30, .70, .52, 1.5, 3.0)):
+                    X = x - sx * (.10 + .12 * (y1_ > 3)); P_ = [(X, fy + 1.0, z0 + za * pl), (X, fy + 1.0, z0 + zb * pl), (X - sx * .16, fy + 1.0 + max(y1_, y2_), z0 + zc_ * pl)]; m.poly(P_ if sx < 0 else P_[::-1], panel); m.poly((P_ if sx > 0 else P_[::-1]), panel)
+                hi = fy + 3.0
+            else:
+                for j in range(3):   # each panel is three upholstered strips
+                    za, zb = z0 + .06 + j * (pl - .30) / 3, z0 + .06 + (j + 1) * (pl - .30) / 3 - .025; m.box(a, b, fy + 1.15, hi, za + .02, zb - .02, panel, ''); a2, b2 = sorted((x - sx * .10, x - sx * .245)); m.box(a2, b2, fy + 1.13, hi + .02, za, zb, panel, '')
             m.box(*sorted((x, x - sx * .06)), fy + 1.2, hi - .05, z0 + pl - .17, z0 + pl - .10, wash, 'l' if sx < 0 else 'r'); m.box(*sorted((x - sx * .02, x - sx * .06)), hi + .05, hi + .09, z0 + .15, z0 + pl - .35, wash, ''); m.box(*sorted((x, x - sx * .05)), fy + .02, fy + .16, z0, z0 + pl, dark, 'l' if sx < 0 else 'r')
             if i % 2 == 0 and i > 0:     # surround speakers, tilted boxes with a grille and two cones
                 yb = min(H - 1.25, hi + .22); m.box(*sorted((x - sx * .04, x - sx * .40)), yb, yb + .72, zc - .30, zc + .30, black); a, b = x - sx * .405, x - sx * .43
@@ -67,7 +71,7 @@ def build(h):
         for i in range(3): x0 = -W + .7 + i * (2 * W - 1.4) / 3; x1 = x0 + (2 * W - 1.4) / 3 - .3; m.box(x0, x1, y, y + .07, z0, z0 + bl - .5, cloud); m.box(x0 + .1, x1 - .1, y + .075, y + .10, z0 + .06, z0 + .10, cove, 'b'); [m.poly([(xx - .11, y - .002, zz - .11), (xx + .11, y - .002, zz - .11), (xx + .11, y - .002, zz + .11), (xx - .11, y - .002, zz + .11)], down) for xx in (x0 + (x1 - x0) * .25, x0 + (x1 - x0) * .75) for zz in (z0 + bl * .42,)]
     o = m.build(k); s = Mesh(); s.poly([(-sw/2, sy, .06), (sw/2, sy, .06), (sw/2, sy + sh, .06), (-sw/2, sy + sh, .06)], mat('screen', '#ffffff', emit=2.6)); so = s.build('scr')
     # stand-ins so that light and shadow around the seats is right
-    p = Mesh(); fab = mat('fab', {'C1':'#2c49c8','C2':'#c03030','C3':'#6a40c0'}[k])
+    p = Mesh(); fab = mat('fab', h['seat'][0])
     for r in range(rows):
         x = -d['seatsW'] / 2
         for bl in h['blocks']:
@@ -83,7 +87,7 @@ def emit(on, names):
             e.inputs[1].default_value = e['base'] if on else 0
 
 if __name__ == '__main__':
-    quick = '--quick' in sys.argv; ids = [a for a in sys.argv if a in STYLE] or list(STYLE); LIGHTS = ['wash', 'step', 'down', 'exit', 'hcove']
+    quick = '--quick' in sys.argv; ids = [a for a in sys.argv if a in [h['id'] for h in HALLS]] or [h['id'] for h in HALLS]; LIGHTS = ['wash', 'step', 'down', 'exit', 'hcove']
     for h in HALLS:
         if h['id'] not in ids: continue
         reset(); o, so, po = build(h); d = hall_dims(h); print(h['id'], len(o.data.polygons), 'faces', flush=True)

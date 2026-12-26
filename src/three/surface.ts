@@ -10,25 +10,25 @@ const LOOK: Record<string, Look> = {
   ballast: { c: '#77726d', t: 'asphalt', m: 1.6, r: 0.95, n: 1.5 }, concrete: { c: '#b2aea6', t: 'concrete', m: 2.6, r: 0.85 }, rail: { c: '#c2c4c8', r: 0.22, k: 0.95 }, carpet: { c: '#7a3040', t: 'carpet', m: 1.1, r: 1, n: 1 }, fabric: { c: '#d6ccbc', t: 'velvet', m: 0.8, r: 0.95, n: 1 },
   red: { c: '#dc3422', r: 0.55 }, teal: { c: '#22827f', t: 'velvet', m: 0.9, r: 0.9 }, navy: { c: '#2a3f70', r: 0.8 }, mustard: { c: '#dda233', r: 0.8 }, cream: { c: '#f0e4cc', r: 0.75 }, plum: { c: '#7a4470', t: 'velvet', m: 0.9, r: 0.9 }, olive: { c: '#77814f', r: 0.8 }, black: { c: '#17171b', r: 0.35 }, paper: { c: '#f7f4ee', r: 0.7 },
   warm: { c: '#ffdcae', glow: 2.2 }, warmsoft: { c: '#ffd3a0', glow: 1.3 }, cool: { c: '#eef4ff', glow: 1.7 }, lamp: { c: '#ffe6c2', glow: 3 }, redl: { c: '#ff5238', glow: 1.3 }, screen: { c: '#86bcff', glow: 0.95 }, menu: { c: '#ffe6c0', glow: 1.05 }, tw: { c: '#ffd296', glow: 0.95 }, tc: { c: '#b4d2ff', glow: 0.75 }, cove: { c: '#ffcf96', glow: 2 }, green: { c: '#39d67a', glow: 1.2 },
+  stucco: { c: '#efe3c8', t: 'plaster', m: 2.6, r: 0.82, n: 0.6 }, granite: { c: '#6f6c6a', t: 'tiles', m: 2, r: 0.35, n: 0.4 }, terra: { c: '#b86246', t: 'plaster', m: 3, r: 0.75 }, gold: { c: '#d3a84a', r: 0.3, k: 0.9 }, grass: { c: '#8a8f55', t: 'carpet', m: 1.1, r: 1, n: 1.6 },
   // halls
   wash: { c: '#ffffff', glow: 1.7 }, step: { c: '#ffd8a8', glow: 1.3 }, down: { c: '#fff0dc', glow: 2.4 }, exit: { c: '#46e08a', glow: 1 }, hcove: { c: '#ffd9ac', glow: 1.7 }, cloud: { c: '#d6d1c8', t: 'plaster', m: 2, r: 0.9 },
-};
-const HALL: Record<string, Record<string, string>> = {
-  C1: { wall: '#3d55cc', panel: '#5a72f0', carpet: '#c94a34', ceil: '#343a66', drape: '#3049bc', wash: '#dfe8ff' }, C2: { wall: '#a03038', panel: '#cc4546', carpet: '#4c4759', ceil: '#4a343c', drape: '#94262f', wash: '#ffdfc2' }, C3: { wall: '#6040b4', panel: '#845ae0', carpet: '#5b4c90', ceil: '#3e3266', drape: '#5432a0', wash: '#efe0ff' },
 };
 const CLOTH: Record<string, Look> = { wall: { c: '', t: 'velvet', m: 1.4, r: 0.95, n: 1 }, panel: { c: '', t: 'velvet', m: 0.9, r: 0.92, n: 1.4 }, carpet: { c: '', t: 'carpet', m: 0.9, r: 1, n: 1 }, ceil: { c: '', t: 'plaster', m: 2, r: 0.95 }, drape: { c: '', t: 'velvet', m: 0.7, r: 0.85, n: 1 } };
 
 export interface Kit { tex: Record<string, THREE.Texture>; env: { value: THREE.Texture | null }; soft: { value: THREE.Texture | null } }
 export interface Opt {
   light: THREE.Texture; span: number; gain?: number; sign?: THREE.Texture; fade?: { value: number }; fog?: boolean; strength?: number;
-  /** An auditorium: the second sheet holds the light of a white screen. */ hall?: { id: string; film: THREE.Texture; span: number; uHouse: { value: number }; uOn: { value: number }; screenW: number; top: number };
+  /** An auditorium: the second sheet holds the light of a white screen. */ hall?: { id: string; look: Record<string, string>; film: THREE.Texture; span: number; uHouse: { value: number }; uOn: { value: number }; screenW: number; top: number };
   /** Rings of the film's colour around the halls. */ rings?: { uniforms: Record<string, THREE.IUniform>; n: number };
 }
 const cache = new Map<string, THREE.MeshStandardMaterial>();
+/** Before another cinema moves in. */
+export function clearSurfaces() { cache.forEach((m) => m.dispose()); cache.clear(); }
 
 export function surface(kit: Kit, name: string, o: Opt, group: string) {
   const key = group + ':' + name; if (cache.has(key)) return cache.get(key)!;
-  let L = LOOK[name] ?? { c: '#ff00ff' }; if (o.hall && HALL[o.hall.id][name]) L = { ...(CLOTH[name] ?? L), c: HALL[o.hall.id][name] };
+  let L = LOOK[name] ?? { c: '#ff00ff' }; if (o.hall?.look[name]) L = { ...(CLOTH[name] ?? L), c: o.hall.look[name] };
   const cut = name === 'cut'; if (cut) L = { c: '#ffffff', t: 'plaster', m: 3, r: 0.6 };
   const m = new THREE.MeshStandardMaterial({ color: L.c, roughness: L.r ?? 0.6, metalness: L.k ?? 0, dithering: false }); m.name = key;
   if (L.t) { m.map = kit.tex['t-' + L.t]; m.color.multiplyScalar(2.5); if (L.n) { m.normalMap = kit.tex['n-' + L.t]; m.normalScale.setScalar(L.n); } }
@@ -43,9 +43,14 @@ export function surface(kit: Kit, name: string, o: Opt, group: string) {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW, vL; varying float vCam; uniform float uScale;`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>\n${L.t ? 'vMapUv = uv*uScale;' : ''}\n${L.t && L.n ? 'vNormalMapUv = uv*uScale;' : ''}\n vL = position; vW = (modelMatrix*vec4(position,1.)).xyz; vCam = cameraPosition.y - modelMatrix[3].y;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW, vL; varying float vCam; uniform float uFade, uTime, uSign; uniform vec3 uTint; ${TONE} ${o.sign ? 'uniform sampler2D tSign;' : ''}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW, vL; varying float vCam; uniform float uFade, uTime, uSign; uniform vec3 uTint; ${TONE} ${name === 'grass' ? 'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1.,0.)), f.x), mix(hash(i + vec2(0.,1.)), hash(i + vec2(1.,1.)), f.x), f.y); }' : ''} ${o.sign ? 'uniform sampler2D tSign;' : ''}
         ${o.hall ? `uniform sampler2D tFilm; uniform float uSpan, uHouse, uOn, uTop; uniform vec2 uScreen; ${FILMLIGHT}` : ''} ${o.rings ? RINGS(o.rings.n) : ''}`)
       .replace('#include <clipping_planes_fragment>', `${o.fade ? 'if (hash(floor(gl_FragCoord.xy)) > uFade) discard;' : ''} ${o.hall ? 'if (vCam > uTop && vL.y > uTop - .75) discard;' : ''}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        ${name === 'grass' ? `{ // highland grass: dry patches, worn earth and blades that catch the last sun, softened with distance
+          vec2 g = vW.xz; float a = noise(g*.13), b = noise(g*.55 + 7.), c = noise(g*2.3), near = 1. - smoothstep(.02, .3, fwidth(g.x*9.) + fwidth(g.y*2.)), bl = noise(g*vec2(9., 2.2) + b*3.)*noise(g*vec2(23., 7.));
+          vec3 lush = vec3(.115,.150,.045), dry = vec3(.33,.27,.115), soil = vec3(.26,.165,.105); vec3 k = mix(lush, dry, smoothstep(.30, .78, a*.6 + b*.4)); k = mix(k, soil, smoothstep(.62, .82, b*.55 + c*.45)*.4);
+          diffuseColor.rgb = k*(.72 + .5*c)*mix(1., .55 + 1.7*bl, near); }` : ''}`)
       .replace('#include <lights_fragment_maps>', `
         vec3 lit = texture2D(lightMap, vLightMapUv).rgb*lightMapIntensity;
         ${o.sign ? 'lit += texture2D(tSign, vLightMapUv).rgb*4.*uSign;' : ''}
@@ -61,7 +66,7 @@ export function surface(kit: Kit, name: string, o: Opt, group: string) {
         ${o.fog ? 'outgoingLight = mix(outgoingLight, dusk(.02)*.8, smoothstep(90., 330., length(vW - vec3(0.,0.,-10.)))*.8);' : ''} gl_FragColor = vec4(dither(tone(outgoingLight)), 1.);`)
       .replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '');
   };
-  m.customProgramCacheKey = () => [L.t ?? '', L.n ? 1 : 0, L.glow ? 1 : 0, lampStays, o.sign ? 1 : 0, o.fade ? 1 : 0, o.hall ? 1 : 0, o.rings ? 1 : 0, o.fog ? 1 : 0, name === 'line' ? 1 : 0].join();
+  m.customProgramCacheKey = () => [L.t ?? '', L.n ? 1 : 0, L.glow ? 1 : 0, lampStays, o.sign ? 1 : 0, o.fade ? 1 : 0, o.hall ? 1 : 0, o.rings ? 1 : 0, o.fog ? 1 : 0, name === 'line' ? 1 : name === 'grass' ? 2 : 0].join();
   cache.set(key, m); return m;
 }
 const RINGS = (n: number) => `

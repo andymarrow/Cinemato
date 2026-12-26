@@ -1,1 +1,1 @@
-{ "appId": "et.century.cinema", "appName": "Century Cinema", "webDir": "dist", "backgroundColor": "#0d0c11", "android": { "backgroundColor": "#0d0c11" } }
+{ "appId": "et.century.cinema", "appName": "Cinemato", "webDir": "dist", "backgroundColor": "#0d0c11", "android": { "backgroundColor": "#0d0c11" } }

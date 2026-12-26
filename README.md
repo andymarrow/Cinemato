@@ -1,12 +1,16 @@
-# Century Cinema
+# Cinemato
 
-Book a seat at Century Cinema, Addis Ababa, by walking into the building. One continuous 3D place, from the street to
-your chair, on the web and on Android.
+Book a seat at the cinemas of Addis Ababa by walking into the building. One continuous 3D place, from the city to the
+street to your chair, on the web and on Android.
 
-1. **The street.** Century Mall at dusk. The sign wakes up one segment at a time.
+Century, Gast, Garad, Alem, Addis Cinema Complex, Ambassador and Cinema Ethiopia.
+
+0. **The city.** Addis at dusk, from real map data. Swipe from cinema to cinema, then fly down to the door. Drag the map to turn it.
+1. **The street.** The real neighbourhood of that cinema, with its own front. Signs wake up, big screens show the film.
+   Drag to go round the building, pinch to come closer.
 2. **The programme.** The roof lifts off. Halls showing the chosen film light up; the rest sleep.
 3. **The seat.** Slide a finger across the hall and see the screen through every seat as you pass it, heads in front included.
-4. **Sit down.** The window becomes the whole display, the lights go down, the countdown runs. Look around by dragging or tilting.
+4. **Sit down.** The window becomes the whole display, the lights go down, the countdown runs, the real trailer starts. The lights are yours to set. Look around by dragging or tilting.
 5. **The ticket.** What you were looking at shrinks into the picture printed on it.
 6. **The way.** A line drawn from the lobby to your exact chair.
 
@@ -27,19 +31,20 @@ It carries a test signature. Google Play needs your own key, which must never be
 
 | Path | What |
 |---|---|
-| `shared/halls.json` | Seat layout. Read by Blender, the app and the server, so all three always agree. |
-| `blender/` | Everything seen in 3D (`pip install bpy`). `mall`, `halls`: rooms and their light. `seat`, `people`, `vehicles`, `trees`: models. `town`: streets and buildings from map data. `textures`: scanned surfaces. `film*`: screen loops. |
-| `src/three/` | `stage` cameras and split view, `hall` seats and audience, `film` projector, `town` the real neighbourhood, `surface` materials, `shaders` light. |
+| `shared/cinemas.json` | Every cinema: place, halls, seats, colours, price. Read by Blender, the app and the server, so all three always agree. |
+| `blender/` | Everything seen in 3D (`pip install bpy`). `mall`: Century. `venue`: the other six fronts. `halls`: auditoriums. `city`: the map of Addis. `seat`, `people`, `vehicles`, `trees`: models. `town`: streets and buildings from map data. `textures`: scanned surfaces. `film*`: screen loops. |
+| `src/three/` | `stage` cameras, split view and moving between cinemas, `city` the map of Addis, `hall` seats and audience, `film` projector, `town` the real neighbourhood, `surface` materials, `shaders` light. |
 | `src/app.ts` | Every screen and the flow between them. |
 | `src/lib/` | Layout, view scoring, Ethiopian time, programme, booking client. |
 | `server/` | Holds, bookings and the rule that a seat is sold once. |
 
 ## Before opening it to the public
 
-- **Seat plan and prices** are placeholders, see `docs/design-brief.md`. Edit `shared/halls.json`, then run `python3 blender/halls.py` and `python3 blender/pack.py`, and `PRICE` in `src/lib/programme.ts`.
+- **Seat plan and prices** are placeholders, see `docs/design-brief.md`. Edit `shared/cinemas.json`, then run `CINEMA=<id> python3 blender/halls.py` and `python3 blender/pack.py <id>`. Times are in `src/lib/programme.ts`.
+- **Ask each cinema** before using its name. Three of them publish no times online; the app shows "Sample times" there.
 - **Host the server** and build with `VITE_API_URL`. Without it, tickets say "Preview ticket".
 - **Payment** is at the counter. Telebirr or CBE Birr needs the cinema's merchant account; bookings already carry a `status`.
-- **Trailers:** put a licensed `film-<id>.webm` (2.39:1) in `public/assets/`. The loops there now are original scenes, not studio footage.
+- **Trailers:** each film in `src/lib/programme.ts` names its official YouTube trailer. When you sit down, YouTube's own player stands on the screen (`src/ui/trailer.ts`); everywhere else the screens show the trailer's published pictures, loaded from YouTube. Nothing is copied into the app: trailers belong to their studios. With no connection, an original picture stands in.
 
 ## Credits
 

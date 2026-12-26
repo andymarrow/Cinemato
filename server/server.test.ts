@@ -30,6 +30,16 @@ test('rejects nonsense', () => {
   bad({ seats: ['Z99'] }, 400); bad({ seats: [] }, 400); bad({ seats: ['A1', 'A1'] }, 400); bad({ seats: ['A1','A2','A3','A4','A5','A6','A7'] }, 400);
   bad({ phone: '123' }, 400); bad({ name: ' ' }, 400); bad({ show: '2020-01-01_1800_C1' }, 404); bad({ holder: 'x' }, 400);
 });
+test('every cinema has its own programme, prices and halls', async () => {
+  const s = serve(open(':memory:')).listen(0); const url = `http://127.0.0.1:${(s.address() as any).port}`; const get = async (p: string) => { const r = await fetch(url + p); return { status: r.status, body: (await r.json()) as any }; };
+  const all = (await get('/cinemas')).body; assert.equal(all.length, 7); assert.equal(all.find((c: any) => c.id === 'garad').halls.length, 2);
+  for (const c of all) { const p = (await get('/programme/' + c.id)).body; assert.equal(p.cinema, c.id); const halls = new Set(c.halls.map((h: any) => h.id)); assert.ok(p.days[1].shows.length > 0); assert.ok(p.days.every((d: any) => d.shows.every((x: any) => halls.has(x.hall)))); }
+  assert.equal((await get('/programme')).body.cinema, 'century'); assert.equal((await get('/programme/nowhere')).status, 404); s.close(); s.closeAllConnections();
+});
+test('a seat sold at one cinema stays free at the others, and the lounge costs more', () => {
+  const d = open(':memory:'); const day = addDays(addisDay(), 1); const gast = `${day}_1800_G2`, gold = `${day}_1700_V3`; d.book({ holder: A, show, seats: ['A1'], ...who }); assert.deepEqual(d.taken(gast), []);
+  assert.equal(d.book({ holder: A, show: gast, seats: ['A1'], ...who }).total * 1 < d.book({ holder: A, show: gold, seats: ['A1'], ...who }).total, true);
+});
 test('closes once the film is under way', () => {
   const day = addisDay(); const d = open(':memory:', () => showStart(day, '18:00') + 11 * 60e3);
   assert.throws(() => d.hold({ holder: A, show: `${day}_1800_C1`, seats: ['A1'] }), status(410));

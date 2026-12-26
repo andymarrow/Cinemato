@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import { TONE } from './shaders';
+import { rng } from '../lib/audience';
+import { CINEMAS, type Cinema, type CinemaId } from '../lib/layout';
+
+// Same frame as blender/city.py: metres east and south of the middle of the map.
+const LO = 38.79, LA = 9.008, KX = 111320 * Math.cos((LA * Math.PI) / 180), KY = 110600, HX = 9500, HZ = 7000, NX = 191, NZ = 141, FX = 97, FZ = 79, UP = 1.7;
+const at = (p: number[]) => ({ x: (p[0] - LO) * KX, z: -(p[1] - LA) * KY });
+type Part = [kind: 'b' | 'd', x0: number, x1: number, h: number, front: number, back: number];
+/** The mass of each building; its front is dressed with a picture of the real model. */
+const BODY: Record<CinemaId, Part[]> = {
+  century: [['b', -38.8, 38.8, 23.6, 0, -43], ['b', -13, 13, 25.2, 3, -4], ['b', -38.8, -19.6, 32, -14, -34]],
+  gast: [['b', -14.6, 9.6, 48.6, 0.6, -44], ['b', 9.6, 14.7, 50.8, 1.4, -44], ['b', -14.6, 14.6, 9.2, 2.6, 0], ['b', -8, 6, 53, -8, -20]],
+  garad: [['b', -48.3, 48.3, 17.2, 2.4, -43], ['d', -38, 10, 51.2, 3.5, -30], ['b', 7.3, 10.2, 51.8, 1.4, -24], ['b', 10.2, 20, 46, 1.5, -20], ['b', 20, 40.4, 42.2, 0.6, -20]],
+  alem: [['b', -17.6, 17.6, 13.4, 0.5, -43], ['b', -17.6, -10.6, 41.2, 0, -30], ['b', 10.6, 17.6, 41.2, 0, -30], ['d', -11.6, 11.6, 45.4, 2.6, -20], ['d', -9.5, 9.5, 49.5, 0.2, -18]],
+  addis: [['d', -34, -7, 39.8, 2.4, -30], ['b', -20, -7, 39.8, 2.3, -30], ['b', -7, 7, 56, 3.4, -16], ['b', 7, 34, 40, 1.2, -43]],
+  ambassador: [['b', -21.2, 21.2, 17.9, 0, -43], ['b', -13, 13, 4.75, 6.4, 0], ['b', 18.2, 19.4, 21.5, 3.6, 0.2]],
+  ethiopia: [['b', -23.2, 23.2, 15.8, 0.3, -43], ['b', -10.4, 10.4, 18.8, 1, -30], ['b', -6.3, 6.3, 20.1, 0.9, -10]],
+};
+export interface CityFiles { ground: THREE.Texture; land: ArrayBuffer; blocks: ArrayBuffer; roads: ArrayBuffer; fronts: THREE.Texture[]; /** Sharp ground around each cinema. */ near: THREE.Texture[] }
+
+const SKY = `
+  vec3 sky(vec3 d){ float w = pow(clamp(dot(normalize(d.xz + 1e-5), vec2(-.96,.28))*.5 + .5, 0., 1.), 2.2); vec3 low = mix(vec3(.30,.20,.36), vec3(1.05,.46,.24), w), mid = mix(vec3(.13,.11,.27), vec3(.40,.22,.34), w); float h = max(d.y, 0.); vec3 c = mix(low, mid, smoothstep(0., .16, h)); return mix(c, vec3(.035,.04,.115), smoothstep(.10, .62, h)); }
+  vec3 haze(vec3 c, vec3 rel){ float d = length(rel); return mix(c, sky(vec3(rel.x, 0., rel.z))*.92, 1. - exp(-pow(d/11500., 1.7))); }`;
+
+/** Addis at dusk, from open map data: the shape of the land, every street and roof, 28,000 buildings, and traffic on the main roads. */
+export class City {
+  scene = new THREE.Scene(); spots: { c: Cinema; p: THREE.Vector3; face: THREE.Vector3; scale: number; tall: number; group: THREE.Group; k: { value: number } }[] = []; private time = { value: 0 }; private near: Int16Array; private sharp = { uNear: { value: null as THREE.Texture | null }, uAt: { value: new THREE.Vector3() } }; private files: CityFiles; private shown?: CinemaId; private pr = { value: 1 };
+
+  constructor(f: CityFiles, modest: boolean) {
+    this.files = f; const all = new Int16Array(f.land); this.near = all.subarray(0, NX * NZ); const far = all.subarray(NX * NZ); for (const c of CINEMAS) { const q = at(c.at), h = this.height(q.x, q.z) / UP; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const d = Math.hypot(-HX + i * 100 - q.x, -HZ + j * 100 - q.z), k = 1 - THREE.MathUtils.smoothstep(d, 330, 700), o = j * NX + i; if (k > 0) this.near[o] += (h - this.near[o]) * k; } } // level ground under each cinema
+    const time = this.time, ground = { value: f.ground };
+    // ---- land
+    const sheet = (nx: number, nz: number, x0: number, x1: number, z0: number, z1: number, h: (i: number) => number, skip?: (x: number, z: number) => boolean) => {
+      const p: number[] = [], uv: number[] = [], ix: number[] = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + ((x1 - x0) * i) / (nx - 1), z = z0 + ((z1 - z0) * j) / (nz - 1); p.push(x, h(j * nx + i) * UP, z); uv.push(0.5 + x / HX / 2, 0.5 + z / HZ / 2); if (i < nx - 1 && j < nz - 1 && !skip?.(x + (x1 - x0) / nx / 2, z + (z1 - z0) / nz / 2)) { const a = j * nx + i; ix.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
+    };
+    const earth = (inner: boolean) => new THREE.ShaderMaterial({ uniforms: { uG: ground, ...this.sharp }, vertexShader: 'varying vec2 vU; varying vec3 vN, vW; void main(){ vU = uv; vN = normal; vW = position; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform sampler2D uG, uNear; uniform vec3 uAt; varying vec2 vU; varying vec3 vN, vW; ${TONE} ${SKY} void main(){ vec3 n = normalize(vN); vec3 c = ${inner ? 'texture2D(uG, vU).rgb*1.3' : 'mix(vec3(.034,.030,.062), vec3(.030,.052,.052), smoothstep(700., 1500., vW.y))'}; ${inner ? 'vec2 q = (vW.xz - uAt.xy)/760.; float m = max(abs(q.x), abs(q.y)); if (m < 1.) c = mix(c, texture2D(uNear, q*.5 + .5).rgb*1.3, uAt.z*smoothstep(1., .78, m));' : ''} float sun = max(dot(n, normalize(vec3(-.86,.30,.25))), 0.); c *= .80 + .5*n.y*n.y; c += vec3(.36,.15,.08)*sun*.42; vec3 r = vW - cameraPosition; gl_FragColor = vec4(tone(haze(c, r)), 1.); }` });
+    this.scene.add(new THREE.Mesh(sheet(NX, NZ, -HX, HX, -HZ, HZ, (i) => this.near[i]), earth(true)));
+    this.scene.add(new THREE.Mesh(sheet(FX, FZ, -48000, 48000, -42000, 36000, (i) => far[i], (x, z) => Math.abs(x) < HX - 700 && Math.abs(z) < HZ - 700).translate(0, -60, 0), earth(false)));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(52000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix*viewMatrix*vec4(position + cameraPosition,1.); }', fragmentShader: `varying vec3 d; ${TONE} ${SKY} void main(){ gl_FragColor = vec4(tone(sky(normalize(d))) + (hash(gl_FragCoord.xy) - .5)/255., 1.); }` })); dome.frustumCulled = false; dome.renderOrder = -1; this.scene.add(dome);
+
+    // ---- the cinemas, a little larger than life
+    CINEMAS.forEach((c, i) => {
+      const { x, z } = at(c.at), a = at(c.front[0]), b = at(c.front[1]); let fx = -(b.z - a.z), fz = b.x - a.x; const l = Math.hypot(fx, fz); fx /= l; fz /= l; const [hw, hh] = c.face, scale = 185 / Math.max(hw * 1.7, hh), k = { value: 0 };
+      const mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: f.fronts[i] }, uK: k }, vertexShader: `varying vec2 vU; varying vec3 vN, vW, vP; void main(){ vP = position; vU = vec2(position.x/${(hw * 2).toFixed(1)} + .5, position.y/${hh.toFixed(1)}); vN = normal; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+        fragmentShader: `uniform sampler2D uT; uniform float uK; varying vec2 vU; varying vec3 vN, vW, vP; ${TONE} ${SKY} void main(){ vec3 c; if (vN.z > .02) { vec4 t = texture2D(uT, vU); if (t.a < .5) discard; c = t.rgb*(1.05 + .35*uK); } else { c = vec3(.30,.25,.33)*(vN.y > .5 ? .62 : .5 + .4*max(-vN.x, 0.)); if (vN.y < .5) { vec2 q = vec2(abs(vN.x) > .5 ? vP.z : vP.x, vP.y)/vec2(3.6,3.7), id = floor(q), g = fract(q); float w = step(.2,g.x)*step(g.x,.8)*step(.3,g.y)*step(g.y,.78); c = mix(c, hash(id + 3.) > .62 ? vec3(1.,.66,.34)*1.1 : vec3(.05,.07,.13), w); } } gl_FragColor = vec4(tone(haze(c, vW - cameraPosition)), 1.); }` });
+      const group = new THREE.Group(); for (const [kind, x0, x1, h, zf, zb] of BODY[c.id]) { const w = x1 - x0; const g = kind === 'b' ? new THREE.BoxGeometry(w, h + 6, zf - zb) : new THREE.CylinderGeometry(w / 2, w / 2, h + 6, 36).scale(1, 1, (zf - zb) / w); const m = new THREE.Mesh(g.translate((x0 + x1) / 2, h / 2 - 3, (zf + zb) / 2), mat); group.add(m); }
+      const R = Math.max(hw, 26) * 1.28, plate = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 60, 72).translate(0, -29.2, -20), new THREE.ShaderMaterial({ uniforms: { uK: k }, vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float uK; varying vec3 vN, vP; ${TONE} void main(){ float r = length(vP.xz + vec2(0.,20.))/${R.toFixed(1)}; vec3 c = mix(vec3(.12,.10,.17), vec3(.19,.16,.24), uK); c += vec3(1.,.62,.32)*.34*uK*exp(-max(vP.z - 2., 0.)*.10)*step(0., vP.z)*exp(-abs(vP.x)*.03); float rim = step(.982, r); c = mix(c, mix(vec3(.30,.26,.38), vec3(1.05,.92,.80), uK), rim); if (vN.y < .5) c = mix(vec3(.105,.085,.15), vec3(.058,.043,.115), smoothstep(0., -9., vP.y)); gl_FragColor = vec4(tone(c), 1.); }` })); group.add(plate);
+      let y = -1e4; for (let q = 0; q < 48; q++) { const e = (q / 16) * 6.283, u = [0.35, 0.7, 1][q % 3] * R * scale; y = Math.max(y, this.height(x - fx * 20 * scale + Math.cos(e) * u, z - fz * 20 * scale + Math.sin(e) * u)); } group.position.set(x, y + 4, z); group.rotation.y = Math.atan2(fx, fz); group.scale.setScalar(scale); this.scene.add(group); this.spots.push({ c, p: new THREE.Vector3(x, y + 4, z), face: new THREE.Vector3(fx, 0, fz), scale, tall: hh * scale, group, k });
+    });
+
+    // ---- the city around them
+    const raw = new Int16Array(f.blocks), n = Math.min(raw.length / 6, modest ? 13000 : 28000), A = new Float32Array(n * 4), B = new Float32Array(n * 3); let m = 0;
+    for (let i = 0; i < n; i++) { const o = i * 6, x = raw[o], z = raw[o + 1]; if (this.spots.some((s) => { const dx = x - s.p.x, dz = z - s.p.z, d = Math.hypot(dx, dz), ahead = dx * s.face.x + dz * s.face.z; return d < Math.max(s.c.face[0], 26) * 1.28 * s.scale + 26 || (ahead > 0 && ahead < 260 && d < 300 && raw[o + 4] > 180); })) continue; A.set([x, z, raw[o + 2] / 10, raw[o + 3] / 10], m * 4); B.set([this.height(x, z), raw[o + 4] / 10, raw[o + 5] / 1000], m * 3); m++; }
+    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), ig = new THREE.InstancedBufferGeometry(); ig.attributes = { position: box.attributes.position, normal: box.attributes.normal } as never; ig.setIndex([...(box.index!.array as Uint16Array)].filter((_, i) => i < 18 || i >= 24)); ig.instanceCount = m; ig.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); ig.setAttribute('iB', new THREE.InstancedBufferAttribute(B, 3));
+    const homes = new THREE.Mesh(ig, new THREE.ShaderMaterial({ uniforms: { uG: ground }, vertexShader: `attribute vec4 iA; attribute vec3 iB; varying vec3 vN, vW, vL; varying vec2 vG; varying float vS; void main(){ float c = cos(iB.z), s = sin(iB.z); mat2 r = mat2(c, s, -s, c); vec2 p = r*(position.xz*iA.zw) + iA.xy; float h = iB.y*1.25; vW = vec3(p.x, iB.x + position.y*(h + 8.) - 8., p.y); vN = vec3(r*normal.xz, normal.y).xzy; vL = vec3(position.x*iA.z, position.y*(h + 8.) - 8., position.z*iA.w); if (abs(normal.x) > .5) vL.x = vL.z; vS = fract(iA.x*.137 + iA.y*.071); vG = vec2(.5 + iA.x/${(HX * 2).toFixed(1)}, .5 + iA.y/${(HZ * 2).toFixed(1)}); gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+      fragmentShader: `uniform sampler2D uG; varying vec3 vN, vW, vL; varying vec2 vG; varying float vS; ${TONE} ${SKY} void main(){ vec3 g = textureLod(uG, vG, 4.).rgb; vec3 a = mix(mix(vec3(.17,.14,.20), vec3(.25,.18,.19), vS), vec3(.13,.17,.24), step(.8, vS)); vec3 n = vN; float roof = step(.5, n.y); vec3 c = a*mix(.34, .62, roof) + a*vec3(1.5,.68,.40)*max(dot(n, normalize(vec3(-.9,.25,.3))), 0.)*1.05;
+        if (roof < .5) { vec2 q = vL.xy/vec2(3.3,3.4), id = floor(q), f = fract(q); float px = max(fwidth(q.x), fwidth(q.y)); float w = step(.22,f.x)*step(f.x,.78)*step(.30,f.y)*step(f.y,.76)*step(0., vL.y); float on = step(.70, hash(id + vS*91.)); vec3 lamp = mix(vec3(1.,.62,.30), vec3(.72,.82,1.), step(.86, hash(id*1.7 + vS*31.))); vec3 near = mix(c*.45, lamp*1.05, on); c = mix(mix(c, near, w), c*.9 + lamp*.075, smoothstep(.35, 1.1, px)); c += g*vec3(1.4,1.1,.9)*.8*exp(-max(vL.y,0.)*.13); } gl_FragColor = vec4(tone(haze(c, vW - cameraPosition)), 1.); }` })); homes.frustumCulled = false; this.scene.add(homes);
+
+    // ---- traffic: lights that run along the main roads
+    const S = new Int16Array(f.roads), sn = S.length / 4, r = rng(5), cars = modest ? 2200 : 5200, pA = new Float32Array(cars * 3), pB = new Float32Array(cars * 3), pT = new Float32Array(cars * 3);
+    for (let i = 0; i < cars; i++) { const o = Math.floor(r() * sn) * 4; let [x0, z0, x1, z1] = [S[o], S[o + 1], S[o + 2], S[o + 3]]; const red = i % 2; if (red) [x0, z0, x1, z1] = [x1, z1, x0, z0]; const l = Math.hypot(x1 - x0, z1 - z0) || 1, ox = (-(z1 - z0) / l) * 6, oz = ((x1 - x0) / l) * 6; pA.set([x0 + ox, this.height(x0, z0) + 5, z0 + oz], i * 3); pB.set([x1 + ox, this.height(x1, z1) + 5, z1 + oz], i * 3); pT.set([r(), (13 + r() * 9) / l, red], i * 3); }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pA, 3)); pg.setAttribute('b', new THREE.BufferAttribute(pB, 3)); pg.setAttribute('t', new THREE.BufferAttribute(pT, 3));
+    const pts = new THREE.Points(pg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: time, uPr: this.pr }, vertexShader: 'uniform float uTime, uPr; attribute vec3 b, t; varying vec3 c; void main(){ float k = fract(t.x + uTime*t.y); vec4 v = viewMatrix*vec4(mix(position, b, k),1.); gl_Position = projectionMatrix*v; float s = 5200./-v.z; gl_PointSize = clamp(s, 1.7, 7.)*uPr; float dim = min(1., s/1.3)*exp(-pow(-v.z/9000., 1.7)); c = mix(vec3(1.,.90,.72), vec3(1.,.16,.09), step(.5, t.z))*dim*smoothstep(0., .06, k)*smoothstep(1., .94, k); }', fragmentShader: 'varying vec3 c; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(c*smoothstep(.5, .1, d), 1.); }' })); pts.frustumCulled = false; this.scene.add(pts);
+  }
+  /** Height of the land in metres above the middle of the map. */
+  height(x: number, z: number) { const u = Math.min(NX - 1.001, Math.max(0, ((x + HX) / (2 * HX)) * (NX - 1))), v = Math.min(NZ - 1.001, Math.max(0, ((z + HZ) / (2 * HZ)) * (NZ - 1))), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * NX + i, h = this.near; return UP * ((h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + NX] * (1 - a) + h[o + NX + 1] * a) * b); }
+  spot(id: CinemaId) { return this.spots.find((s) => s.c.id === id)!; }
+  update(dt: number, chosen: CinemaId, pr: number) {
+    const a = this.sharp.uAt.value; if (this.shown !== chosen) { a.z -= dt * 2.4; if (a.z <= 0 || !this.shown) { const s = this.spot(chosen), t = this.files.near[this.spots.indexOf(s)]; this.shown = chosen; this.sharp.uNear.value = t; a.set(at(s.c.at).x, at(s.c.at).z, 0); } } else a.z = Math.min(1, a.z + dt * 1.4);
+    this.time.value += dt; this.pr.value = pr; for (const s of this.spots) { const to = +(s.c.id === chosen); s.k.value += (to - s.k.value) * (1 - Math.exp(-dt * 5)); } }
+}

@@ -3,7 +3,7 @@ the front follows photographs: slatted black box, panelled portal, gridded glass
 Split so the lid can lift off and show the cinema floor. Only light is baked; surfaces are textured in the app."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from common import *
-TOWN = json.load(open(os.path.join(ROOT, 'shared', 'town.json')))
+TOWN = json.load(open(os.path.join(OUT, 'town.json')))
 LV = 14.0; BX, BZ = 38.75, -43.; CUT = 17.4       # cinema floor; half width, back; walls left standing when the lid is off
 COL = dict(white='#e6e4de', slab='#d2cfc8', panel='#e9e7e2', louv='#26282e', louvb='#0d0e11', dark='#25262b', metal='#8b8f96', pave='#a39c92', road='#3a3a3d', line='#e8e6dc', kerb='#b5b1a9', soil='#4a3a2b', wood='#9a6a42',
   shopw='#f1ebe0', stone='#ddd7cc', counter='#c93a26', brass='#c49a4e', roof='#96938e', blue='#2a5f8f', glassb='#1c4468', ballast='#6e6a66', concrete='#a8a49c', rail='#9a9ca0', carpet='#5a2a34', fabric='#c8bfb0',
@@ -92,54 +92,65 @@ def escalator(m, x, y0, y1, z0, run, s=1):
         for xx, f in ((a, 1), (b, 0)): q_ = [P(xx, 0, -.5), P(xx, 1, -.5), P(xx, 1, .16), P(xx, 0, .16)]; m.poly(q_ if f else q_[::-1], M['white'])
         c = x + q * .62; m.poly([P(c - .04, 0, 1.0), P(c + .04, 0, 1.0), P(c + .04, 1, 1.0), P(c - .04, 1, 1.0)], M['black']); [m.poly([P(c + d, 0, .94), P(c + d, 1, .94), P(c + d, 1, 1.0), P(c + d, 0, 1.0)][::(1 if d < 0 else -1)], M['black']) for d in (-.04, .04)]; m.poly([P(c - .02, 0, .165), P(c + .02, 0, .165), P(c + .02, 1, .165), P(c - .02, 1, .165)], M['cove'])
 
+GX = np.arange(-170, 171, 10.)       # streets come from the map as one distance every ten metres
+at = lambda q, x: float(np.interp(x, GX, q))
 def strip(m, q, o0, o1, y, mm, x0=-170, x1=170, step=8.):
     """A band that follows a real line on the map, o0..o1 metres to its street side."""
-    q = sorted(map(tuple, q)); xs = np.arange(x0, x1 + .1, step); z = np.interp(xs, *zip(*q)); 
+    xs = np.arange(x0, x1 + .1, step); z = np.interp(xs, GX, q)
     for i in range(len(xs) - 1): a, b = xs[i], xs[i + 1]; m.poly([(a, y, z[i] + o1), (b, y, z[i+1] + o1), (b, y, z[i+1] + o0), (a, y, z[i] + o0)], M[mm])
 def edge(m, q, o, y0, y1, mm, w=.18, x0=-170, x1=170, step=8.):
-    q = sorted(map(tuple, q)); xs = np.arange(x0, x1 + .1, step); z = np.interp(xs, *zip(*q)) + o
+    xs = np.arange(x0, x1 + .1, step); z = np.interp(xs, GX, q) + o
     for i in range(len(xs) - 1):
         a, b, p, r_ = xs[i], xs[i+1], z[i], z[i+1]; h = w / 2
         m.poly([(a, y1, p + h), (b, y1, r_ + h), (b, y1, r_ - h), (a, y1, p - h)], M[mm]); m.poly([(a, y0, p + h), (b, y0, r_ + h), (b, y1, r_ + h), (a, y1, p + h)], M[mm]); m.poly([(b, y0, r_ - h), (a, y0, p - h), (a, y1, p - h), (b, y1, r_ - h)], M[mm])
 
-def street(m):
-    ways = [r for r in TOWN['roads'] if min(p[0] for p in r['p']) < 0 < max(p[0] for p in r['p'])]; ways.sort(key=lambda r: abs(np.interp(0, *zip(*sorted(map(tuple, r['p'])))))); R1, R2 = ways[0], ways[1]; T1, T2 = sorted(TOWN['rail'], key=lambda q: np.interp(0, *zip(*sorted(map(tuple, q)))))[:2]
-    z = lambda q, x: float(np.interp(x, *zip(*sorted(map(tuple, q))))); h1, h2 = R1['w'] / 2, R2['w'] / 2
-    # near pavement, in two tones of paver with a stone path to the doors
-    xs = np.arange(-170, 170.1, 5.)
-    for a, b in zip(xs[:-1], xs[1:]):
-        k = .42 if abs((a + b) / 2) < BX else -46.; m.poly([(a, 0, z(R1['p'], a) - h1), (b, 0, z(R1['p'], b) - h1), (b, 0, k), (a, 0, k)], M['pave'])
-    m.box(-9.4, 9.4, -.01, .016, .3, z(R1['p'], 0) - h1 - .5, M['stone'], 'b'); edge(m, R1['p'], -h1 - .1, -.16, .03, 'kerb', .24)
-    strip(m, R1['p'], -h1, h1, -.13, 'road'); strip(m, R2['p'], -h2, h2, -.13, 'road'); [edge(m, q, o, -.16, .05, 'kerb', .24) for q, o in ((R1['p'], h1 + .1), (R2['p'], -h2 - .1), (R2['p'], h2 + .1))]
-    for x in np.arange(-168, 168, 6.): [m.poly([(x, -.12, z(q, x) + o + .07), (x + 3, -.12, z(q, x + 3) + o + .07), (x + 3, -.12, z(q, x + 3) + o - .07), (x, -.12, z(q, x) + o - .07)], M['line']) for q, o in ((R1['p'], 0), (R2['p'], -h2 / 2), (R2['p'], 0), (R2['p'], h2 / 2))]
-    for q, h in ((R1['p'], h1), (R2['p'], h2)): [strip(m, q, o - .06, o + .06, -.12, 'line') for o in (-h + .35, h - .35)]
-    for i in range(9): [m.poly([(12.5 + d, -.119, z(q, 14) - h + .5 + k * (2 * h - 1) / 9), (12.5 + d + 3.4, -.119, z(q, 14) - h + .5 + k * (2 * h - 1) / 9), (12.5 + d + 3.4, -.119, z(q, 14) - h + .5 + (k + .52) * (2 * h - 1) / 9), (12.5 + d, -.119, z(q, 14) - h + .5 + (k + .52) * (2 * h - 1) / 9)], M['line']) for q, h, d, k in ((R1['p'], h1, 0, i), (R2['p'], h2, 0, i))]
-    # the light rail in the middle: slab, sleepers, rails, fence, poles and wire
-    a0, a1 = -(z(T1, 0) - z(R1['p'], 0) - h1 - .2), z(R2['p'], 0) - h2 - .2 - z(T1, 0); strip(m, T1, a0, a1, -.02, 'ballast')
-    for q in (T1, T2):
-        strip(m, q, -1.25, 1.25, .03, 'concrete'); [edge(m, q, s * .72, .03, .15, 'rail', .075) for s in (-1, 1)]
-        for x in np.arange(-120, 120, .7 * 2): m.poly([(x, .04, z(q, x) + 1.2), (x + .28, .04, z(q, x) + 1.2), (x + .28, .04, z(q, x) - 1.2), (x, .04, z(q, x) - 1.2)], M['kerb'])
-    for q, o in ((T1, a0 + .55), (T2, a1 - (z(T2, 0) - z(T1, 0)) - .55)):
-        [edge(m, q, o, y, y + .035, 'white', .03) for y in (.55, 1.02)]
-        for x in np.arange(-168, 168, 2.): m.box(x - .022, x + .022, -.02, 1.08, z(q, x) + o - .022, z(q, x) + o + .022, M['white'], 'b')
-    for x in np.arange(-162, 170, 36.):
-        c = (z(T1, x) + z(T2, x)) / 2; m.cyl(x, c, 0, 6.9, .11, M['metal'], 10, .07); m.box(x - .035, x + .035, 6.0, 6.07, c - 3.2, c + 3.2, M['metal']); m.box(x - .03, x + .03, 6.6, 6.65, c - 1.6, c + 1.6, M['metal'])
-    for q in (T1, T2):
-        for y in (5.35, 6.0): edge(m, q, 0, y, y + .02, 'black', .02)
-    # street lamps where the map's roads run, benches, planters, bollards, a crossing light
-    for x in np.arange(-153, 160, 25.5):
-        for zz, s in ((z(R1['p'], x) - h1 - .7, 1), (z(R2['p'], x) + h2 + .7, -1)):
+def street(m, BX=38.75, door=9.4, path=True):
+    """Pavements, carriageways, the light rail where there is one, lamps, planters and benches. Returns where the planters stand."""
+    RUNS, RAIL = TOWN['runs'], TOWN['rail']; near, far = RUNS[0], RUNS[-1]; k1 = lambda x: at(near['z'], x) - near['w'] / 2; xs = np.arange(-170, 170.1, 5.)
+    for a, b in zip(xs[:-1], xs[1:]):       # near pavement
+        k = .42 if abs((a + b) / 2) < BX else -46.; m.poly([(a, 0, k1(a)), (b, 0, k1(b)), (b, 0, min(k, k1(b) - 1)), (a, 0, min(k, k1(a) - 1))], M['pave'])
+    if path: m.box(-door, door, -.01, .016, .3, k1(0) - .5, M['stone'], 'b')
+    edge(m, near['z'], -near['w'] / 2 - .1, -.16, .03, 'kerb', .24)
+    for i, r in enumerate(RUNS):
+        q, h = r['z'], r['w'] / 2; strip(m, q, -h, h, -.13, 'road'); n = max(2, round((r['w'] - 1.2) / 3.4)); one = len(RUNS) == 1
+        for s in (-1, 1):
+            if not (i == 0 and s < 0): edge(m, q, s * (h + .1), -.16, .05, 'kerb', .24)
+            strip(m, q, s * (h - .35) - .06, s * (h - .35) + .06, -.12, 'line')
+        for j in range(1, n):
+            o = -h + r['w'] * j / n
+            for x in np.arange(-168, 168, 6. if not (one and j == n // 2) else 3.): m.poly([(x, -.12, at(q, x) + o + .07), (x + 3, -.12, at(q, x + 3) + o + .07), (x + 3, -.12, at(q, x + 3) + o - .07), (x, -.12, at(q, x) + o - .07)], M['line'])
+        for j in range(9): a, b = -h + .5 + j * (2 * h - 1) / 9, -h + .5 + (j + .52) * (2 * h - 1) / 9; c = at(q, 14); m.poly([(12.5, -.119, c + a), (15.9, -.119, c + a), (15.9, -.119, c + b), (12.5, -.119, c + b)], M['line'])
+    if len(RUNS) == 2:      # what lies between the carriageways
+        o0, o1 = near['w'] / 2 + .2, -far['w'] / 2 - .2
+        for a, b in zip(xs[:-1], xs[1:]):
+            p0, p1, q0, q1 = at(near['z'], a) + o0, at(near['z'], b) + o0, at(far['z'], a) + o1, at(far['z'], b) + o1
+            if q0 > p0 and q1 > p1: m.poly([(a, -.02 if RAIL else .02, q0), (b, -.02 if RAIL else .02, q1), (b, -.02 if RAIL else .02, p1), (a, -.02 if RAIL else .02, p0)], M['ballast' if RAIL else 'grass' if 'grass' in M else 'soil'])
+    if len(RAIL) == 2:
+        T1, T2 = RAIL
+        for q in (T1, T2):
+            strip(m, q, -1.25, 1.25, .03, 'concrete'); [edge(m, q, s * .72, .03, .15, 'rail', .075) for s in (-1, 1)]
+            for x in np.arange(-120, 120, .7 * 2): m.poly([(x, .04, at(q, x) + 1.2), (x + .28, .04, at(q, x) + 1.2), (x + .28, .04, at(q, x) - 1.2), (x, .04, at(q, x) - 1.2)], M['kerb'])
+        for q, o in ((near['z'], near['w'] / 2 + .75), (far['z'], -far['w'] / 2 - .75)):
+            [edge(m, q, o, y, y + .035, 'white', .03) for y in (.55, 1.02)]
+            for x in np.arange(-168, 168, 2.): m.box(x - .022, x + .022, -.02, 1.08, at(q, x) + o - .022, at(q, x) + o + .022, M['white'], 'b')
+        for x in np.arange(-162, 170, 36.):
+            c = (at(T1, x) + at(T2, x)) / 2; m.cyl(x, c, 0, 6.9, .11, M['metal'], 10, .07); m.box(x - .035, x + .035, 6.0, 6.07, c - 3.2, c + 3.2, M['metal']); m.box(x - .03, x + .03, 6.6, 6.65, c - 1.6, c + 1.6, M['metal'])
+        for q in (T1, T2):
+            for y in (5.35, 6.0): edge(m, q, 0, y, y + .02, 'black', .02)
+    for x in np.arange(-153, 160, 25.5):    # street lamps
+        for zz, s in ((k1(x) - .7, 1), (at(far['z'], x) + far['w'] / 2 + .7, -1)):
             if abs(x) < 9 and s > 0: continue
             m.cyl(x, zz, 0, .5, .11, M['dark'], 10, .09); m.cyl(x, zz, .5, 7.6, .075, M['dark'], 10, .05); a, b = sorted((zz, zz + s * 1.9)); m.box(x - .035, x + .035, 7.54, 7.62, a, b, M['dark']); a, b = sorted((zz + s * 1.1, zz + s * 1.95)); m.box(x - .13, x + .13, 7.52, 7.58, a, b, M['dark']); m.box(x - .1, x + .1, 7.50, 7.52, a + .05, b - .05, M['lamp'], 't')
-    for s in (-1, 1):
-        for k in range(3):
-            x = s * (17.4 + k * 8.4); m.box(x - 1.15, x + 1.15, 0, .46, 5.1, 7.0, M['panel'], 'bt'); m.box(x - 1.15, x + 1.15, .40, .46, 5.1, 7.0, M['panel'], 'b'); m.box(x - 1.0, x + 1.0, .46, .475, 5.25, 6.85, M['soil'], 'b'); m.box(x - 1.1, x + 1.1, .02, .05, 7.0, 7.02, M['cove'], 'k')
-            if k < 2:
-                b = x + s * 4.2; [m.box(b - 1.0, b + 1.0, .42, .45, 5.7 + j * .11, 5.79 + j * .11, M['wood']) for j in range(5)]; [m.box(b + d - .04, b + d + .04, 0, .42, 5.72, 6.2, M['dark'], 'b') for d in (-.75, .75)]
-    for x in np.arange(-8.4, 8.5, 2.1): m.cyl(x, z(R1['p'], x) - h1 - .55, 0, .78, .07, M['metal'], 12); m.cyl(x, z(R1['p'], x) - h1 - .55, .66, .70, .073, M['cove'], 12)
-    # far pavement, where you are standing
-    for a, b in zip(xs[:-1], xs[1:]): m.poly([(a, 0, 58), (b, 0, 58), (b, 0, z(R2['p'], b) + h2), (a, 0, z(R2['p'], a) + h2)], M['pave'])
-    return R1, R2
+    pots = []; z0 = min(5.1, k1(0) - 5.2); x = door + 8.
+    while x < BX - 2 and len(pots) < 6:
+        if z0 > 2.2:
+            for s in (-1, 1):
+                x_ = s * x; pots.append([round(x_, 2), round(z0 + .95, 2)]); m.box(x_ - 1.15, x_ + 1.15, 0, .46, z0, z0 + 1.9, M['panel'], 'bt'); m.box(x_ - 1.15, x_ + 1.15, .40, .46, z0, z0 + 1.9, M['panel'], 'b'); m.box(x_ - 1.0, x_ + 1.0, .46, .475, z0 + .15, z0 + 1.75, M['soil'], 'b'); m.box(x_ - 1.1, x_ + 1.1, .02, .05, z0 + 1.9, z0 + 1.92, M['cove'], 'k')
+                if x + 8.4 < BX - 2: b = x_ + s * 4.2; [m.box(b - 1.0, b + 1.0, .42, .45, z0 + .6 + j * .11, z0 + .69 + j * .11, M['wood']) for j in range(5)]; [m.box(b + d - .04, b + d + .04, 0, .42, z0 + .62, z0 + 1.1, M['dark'], 'b') for d in (-.75, .75)]
+        x += 8.4
+    for x in np.arange(-door + 1, door - .9, 2.1): m.cyl(x, k1(x) - .55, 0, .78, .07, M['metal'], 12); m.cyl(x, k1(x) - .55, .66, .70, .073, M['cove'], 12)
+    for a, b in zip(xs[:-1], xs[1:]): m.poly([(a, 0, 75), (b, 0, 75), (b, 0, at(far['z'], b) + far['w'] / 2), (a, 0, at(far['z'], a) + far['w'] / 2)], M['pave'])      # far pavement, where you are standing
+    return pots
 
 def build():
     global M; M = mats(); mall, lid, lobby, site, glass, tower = (Mesh() for _ in range(6)); G = mat('glassm', '#223344'); rng = random.Random(7)
@@ -257,6 +268,7 @@ def sign():
 if __name__ == '__main__':
     arg = sys.argv[1:]; reset(); O = build(); S = sign(); sky = dusk(); O['glass'].hide_render = True
     for k, o in O.items(): print(k, len(o.data.polygons), 'faces', flush=True)
+    if '--front' in arg: O['lobby'].hide_render = O['site'].hide_render = True; front(*HERE['face']); sys.exit()
     if '--quick' in arg:
         if 'a' in arg: O['lobby'].hide_render = True; preview(TMP + '/m1.png', (13, 1.9, 47), (-1, 11.5, 0), 50, 1000, 750, 24)
         if 'c' in arg: O['lobby'].hide_render = True; preview(TMP + '/m3.png', (19, 1.8, 9.2), (6, 4.6, -2), 62, 1000, 750, 24)

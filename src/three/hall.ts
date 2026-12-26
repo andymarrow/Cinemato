@@ -6,21 +6,19 @@ import { hash, rng } from '../lib/audience';
 
 /** Rendering layers: the wide camera gets light seats, the seated camera gets detailed ones. */
 export const FAR = 1, NEAR = 2;
-const PAL: Record<string, string[]> = { // fabric, shell, metal, headrest
-  C1: ['#3553e0', '#23252e', '#a9acb4', '#4c69f0'], C2: ['#d23a30', '#24262f', '#a9acb4', '#e4574a'], C3: ['#7c4fda', '#26232f', '#a9acb4', '#9068ec'],
-};
 const NEAREST = 42; const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3();
 
 export class HallModel {
   group = new THREE.Group(); seats: Seat[]; index: Map<string, number>;
   seatMat: THREE.ShaderMaterial; guestMat: THREE.ShaderMaterial[]; private lamp = { value: 0.9 }; private lit = { value: 1 }; screenMat: THREE.ShaderMaterial; beam: THREE.Mesh;
-  house = 0.9; houseTo = 0.9; on = 1; onTo = 1;
+  house = 0.9; private to = 0.9; private pace = 3.2; get houseTo() { return this.to; } set houseTo(v: number) { this.to = v; this.pace = 3.2; }
+  /** House lights with their own pace: high follows a finger, low is the slow fade before a film. */ fade(v: number, pace: number) { this.to = v; this.pace = pace; } on = 1; onTo = 1;
   private state: THREE.DataTexture; private goal: Float32Array; private fine!: THREE.InstancedMesh; private rough!: THREE.InstancedMesh; private guests: { i: number; k: number; m: THREE.Matrix4; seed: number }[] = []; private people: THREE.InstancedMesh[] = []; private at = new THREE.Vector3(0, -99, 0); private place: THREE.Matrix4[] = [];
   private busy = true; private shake = new Map<number, number>();
 
   constructor(public hall: Hall, shell: THREE.Mesh[], tex: { house: THREE.Texture; film: THREE.Texture }, private props: Record<string, THREE.BufferGeometry>, kit: Kit, faces: THREE.Texture[]) {
     const d = dims(hall); this.group.position.set(...d.origin); this.group.name = hall.id;
-    for (const m of shell) this.group.add(new THREE.Mesh(m.geometry, surface(kit, (m.material as THREE.Material).name.replace('x:', ''), { light: tex.house, span: 8, gain: 1.25, hall: { id: hall.id, film: tex.film, span: 2, uHouse: this.lamp, uOn: this.lit, screenW: hall.screenW, top: hall.height } }, hall.id)));
+    for (const m of shell) this.group.add(new THREE.Mesh(m.geometry, surface(kit, (m.material as THREE.Material).name.replace('x:', ''), { light: tex.house, span: 8, gain: 1.25, hall: { id: hall.id, look: hall.look, film: tex.film, span: 2, uHouse: this.lamp, uOn: this.lit, screenW: hall.screenW, top: hall.height } }, hall.id)));
     this.seats = seatsOf(hall); this.index = new Map(this.seats.map((s, i) => [s.id, i])); const n = this.seats.length;
 
     const w = hall.screenW, h = w / SCREEN_RATIO;
@@ -31,7 +29,7 @@ export class HallModel {
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.screenMat); screen.position.set(0, hall.screenY + h / 2, 0.08); this.group.add(screen);
 
     this.state = new THREE.DataTexture(new Float32Array(n * 4), n, 1, THREE.RGBAFormat, THREE.FloatType); this.goal = new Float32Array(n * 3);
-    this.seatMat = crowd({ screenW: w, screenY: hall.screenY, palette: PAL[hall.id], state: this.state, weave: kit.tex['t-velvet'] }); this.guestMat = faces.map((t) => crowd({ screenW: w, screenY: hall.screenY, palette: PAL[hall.id], sheet: t }));
+    this.seatMat = crowd({ screenW: w, screenY: hall.screenY, palette: hall.seat, state: this.state, weave: kit.tex['t-velvet'] }); this.guestMat = faces.map((t) => crowd({ screenW: w, screenY: hall.screenY, palette: hall.seat, sheet: t }));
     const sc = hall.pitch / 0.57; this.place = this.seats.map((s) => new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromAxisAngle(UP, s.yaw), new THREE.Vector3(sc, 1, 1)));
     const make = (name: string, cap: number, mat: THREE.Material, layers: number[]) => { const g = props[name].clone(); g.setAttribute('aId', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1)); const m = new THREE.InstancedMesh(g, mat, cap); m.frustumCulled = false; m.layers.disableAll(); layers.forEach((l) => m.layers.enable(l)); m.count = 0; this.group.add(m); return m; };
     const all = make('seat_far', n, this.seatMat, [FAR]); this.fill(all, this.place.map((m, i) => [m, i])); this.fine = make('seat', NEAREST, this.seatMat, [NEAR]); this.rough = make('seat_far', n, this.seatMat, [NEAR]);
@@ -46,7 +44,7 @@ export class HallModel {
       vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `uniform sampler2D uFilm; uniform float uFilmGain, uTime, uL, uK; varying vec3 p;
         void main(){ float z = p.z/uL; vec3 c = textureLod(uFilm, vec2(.5+p.x/14.,.5), 6.).rgb; float d = .75 + .25*sin(p.x*3.1/(1.05-z) + uTime*.3)*sin(p.y*4.3 + uTime*.21);
-          gl_FragColor = vec4(pow(c, vec3(.45))*d*uK*uFilmGain*mix(.015,.13,z*z), 1.); }` }));
+          gl_FragColor = vec4(pow(c, vec3(.45))*d*uK*uFilmGain*mix(.005,.055,z*z), 1.); }` }));
     this.beam.layers.set(NEAR); this.group.add(this.beam);
     this.setAudience(new Set(), 'x'); this.snap();
   }
@@ -73,11 +71,13 @@ export class HallModel {
   hideGuestsNear: number | null = null;
   snap() { for (let i = 0; i < this.seats.length; i++) for (let k = 0; k < 3; k++) (this.state.image.data as Float32Array)[i * 4 + k] = this.goal[i * 3 + k]; this.state.needsUpdate = true; this.busy = false; }
   dim(v: number) { this.lamp.value = v; for (const m of [this.seatMat, ...this.guestMat]) m.uniforms.uHouse.value = v; }
+  /** Hands everything back when you go to another cinema. */
+  dispose() { this.state.dispose(); this.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); [this.seatMat, this.screenMat, ...this.guestMat, this.beam.material as THREE.Material].forEach((m) => m.dispose()); }
   refuse(id: string) { this.shake.set(this.index.get(id)!, 0); this.busy = true; }
 
   update(dt: number) {
-    const k = 1 - Math.exp(-dt * 3.2); this.house += (this.houseTo - this.house) * k; this.on += (this.onTo - this.on) * k;
-    this.lamp.value = this.house; this.lit.value = this.on; for (const m of [this.seatMat, ...this.guestMat]) { m.uniforms.uHouse.value = this.house; m.uniforms.uOn.value = this.on; } this.screenMat.uniforms.uOn.value = this.on; this.screenMat.uniforms.uHouse.value = this.house;
+    const k = 1 - Math.exp(-dt * 3.2); this.house += (this.to - this.house) * (1 - Math.exp(-dt * this.pace)); this.on += (this.onTo - this.on) * k;
+    this.lamp.value = this.house; this.lit.value = this.on; for (const m of [this.seatMat, ...this.guestMat]) { m.uniforms.uHouse.value = this.house; m.uniforms.uOn.value = this.on; } this.screenMat.uniforms.uOn.value = this.on; this.screenMat.uniforms.uHouse.value = Math.min(1, this.house);
     (this.beam.material as THREE.ShaderMaterial).uniforms.uK.value = Math.max(0, 1 - this.house * 1.6) * this.on;
     if (!this.busy) return;
     let moving = false; const s = this.state.image.data as Float32Array, e = 1 - Math.exp(-dt * 13);

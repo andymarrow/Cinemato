@@ -1,5 +1,0 @@
-[
-  { "id": "C1", "name": "Hall 1", "blocks": [5, 12, 5], "rows": 15, "pitch": 0.57, "rowDepth": 1.12, "aisle": 1.25, "firstRow": 6.6, "curve": 30, "screenW": 14.0, "screenY": 1.55, "height": 9.6, "rearWalk": 1.9, "x": 0 },
-  { "id": "C2", "name": "Hall 2", "blocks": [4, 7, 4], "rows": 12, "pitch": 0.62, "rowDepth": 1.2, "aisle": 1.25, "firstRow": 5.6, "curve": 26, "screenW": 10.6, "screenY": 1.4, "height": 8.0, "rearWalk": 1.9, "x": -17.4 },
-  { "id": "C3", "name": "Hall 3", "blocks": [4, 12, 4], "rows": 12, "pitch": 0.57, "rowDepth": 1.12, "aisle": 1.25, "firstRow": 6.0, "curve": 28, "screenW": 12.4, "screenY": 1.45, "height": 8.8, "rearWalk": 1.9, "x": 18.2 }
-]
