@@ -62,7 +62,7 @@ export class Stage {
   private tex = async (name: string, o: { flip?: boolean; data?: boolean; tile?: boolean; uv1?: boolean } = {}) => {
     const url = `${this.base}${name}.webp`, far = name.startsWith('city/') || name.endsWith('/front'); let t: THREE.Texture | undefined; if (!far) t = await this.pictures.load(fetch(url).then((r) => { if (!r.ok) throw new Error(name); return r.blob(); }), !!o.flip, this.share(name));
     else { t = (await this.tl.loadAsync(url)) as THREE.Texture; const im = t.image as HTMLImageElement; if (this.modest && im.width > 512) { const c = document.createElement('canvas'); c.width = im.width / 2; c.height = im.height / 2; c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height); t.image = c; } t.flipY = !!o.flip; } // the city comes back often: the browser keeps those
-    t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = o.uv1 ? 2 : this.small ? 4 : 8; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.uv1) t.channel = 1; return t;
+    t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = o.uv1 ? (/(mall|site)$/.test(name) ? 4 : 2) : this.small ? 4 : 8; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.uv1) t.channel = 1; return t;
   };
   private model = async (name: string): Promise<Meshes> => {
     const loose = (g: THREE.BufferGeometry) => { for (const [k, a] of Object.entries(g.attributes)) { const c = a.itemSize, f = new Float32Array(a.count * c); for (let i = 0; i < a.count; i++) for (let j = 0; j < c; j++) f[i * c + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, c)); } return g; };
