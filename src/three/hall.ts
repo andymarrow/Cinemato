@@ -22,7 +22,12 @@ export class HallModel {
   house = 0.9; private to = 0.9; private pace = 3.2; get houseTo() { return this.to; } set houseTo(v: number) { this.to = v; this.pace = 3.2; }
   /** House lights with their own pace: high follows a finger, low is the slow fade before a film. */ fade(v: number, pace: number) { this.to = v; this.pace = pace; } on = 1; onTo = 1;
   private state: THREE.DataTexture; private goal: Float32Array; private fine!: THREE.InstancedMesh; private rough!: THREE.InstancedMesh; private guests: { i: number; k: number; m: THREE.Matrix4; seed: number }[] = []; private people: THREE.InstancedMesh[] = []; private at = new THREE.Vector3(0, -99, 0); private place: THREE.Matrix4[] = [];
-  private busy = true; private shake = new Map<number, number>();
+  private busy = true; private shake = new Map<number, number>(); private uAttend = { value: 1 }; private uDusk = { value: 0 };
+
+  /** How much the house is watching. 1: every head to the screen, 0: people talk and look around. */ attend(v: number) { this.uAttend.value = THREE.MathUtils.clamp(v, 0, 1); }
+  /** Seats near p (in this hall's own metres, like Seat.x/y/z) warm up by their score, 0..1 for seat i. Null lets them cool. */
+  warm(p: THREE.Vector3 | null, score: (i: number) => number = () => 0) { const s = this.state.image.data as Float32Array; this.seats.forEach((q, i) => (s[i * 4 + 3] = p ? THREE.MathUtils.clamp(score(i), 0, 1) * Math.exp(-((q.x - p.x) ** 2 + (q.z - p.z) ** 2) / 14) : 0)); this.state.needsUpdate = true; }
+  /** House lights going out row by row from the back. 0: as set by the dimmer, 1: all out. Works on top of `houseTo`. */ dusk(v: number) { this.uDusk.value = THREE.MathUtils.clamp(v, 0, 1); }
 
   constructor(public hall: Hall, shell: THREE.Mesh[], tex: { house: THREE.Texture; film: THREE.Texture }, private props: Record<string, THREE.BufferGeometry>, kit: Kit, faces: THREE.Texture[]) {
     const d = dims(hall); this.group.position.set(...d.origin); this.group.name = hall.id;
