@@ -23,7 +23,8 @@ export const FILMLIGHT = /* glsl */ `
   uniform sampler2D uFilm; uniform float uFilmGain;
   vec3 filmLight(vec3 local, vec2 screen){ // colour spilled by the picture, more left or right depending on where you are
     vec2 uv = vec2(clamp(.5 + local.x/(screen.x*1.5), .12, .88), .5);
-    vec3 c = textureLod(uFilm, uv, 6.).rgb*.65 + textureLod(uFilm, vec2(.5), 9.).rgb*.35; float l = dot(c, vec3(.3,.55,.15)); return (mix(c, vec3(l), .28) + .035)*uFilmGain; }`;
+    vec3 m = textureLod(uFilm, vec2(.5), 9.).rgb, c = (textureLod(uFilm, uv, 6.).rgb*.65 + m*.35)/(.55 + 2.6*dot(m, vec3(.3,.55,.15))); // eyes adapt: dark films spill more, bright ones less
+    float l = dot(c, vec3(.3,.55,.15)); return (mix(c, vec3(l), .28) + .035)*uFilmGain; }`;
 
 /** Upholstery and guests, lit for every pixel: soft house light from above and the walls, and the picture as a real area light. */
 export function crowd(o: { screenW: number; screenY: number; palette: string[]; state?: THREE.Texture; sheet?: THREE.Texture; weave?: THREE.Texture }) {
