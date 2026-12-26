@@ -110,13 +110,13 @@ def pose(rig, kind, k=0.):
     for s, g in (('l', 1), ('r', -1)):
         far = {'slouch': 30, 'lap': 6}.get(kind, 0) + (10 if g > 0 else -4); T(f'thigh_{s}', 'X', -80 - back * .55 + (4 if kind == 'slouch' else 0)); T(f'calf_{s}', 'X', 84 - far); T(f'thigh_{s}', 'Z', g * (4 if kind == 'lap' else -5 if kind == 'slouch' else -8)); T(f'foot_{s}', 'X', far * .6)
     T('neck_01', 'X', -back * .5 + 2); T('head', 'X', -back * .55 - 2)
-    rest = lambda s, g, z=-.10: reach(rig, s, P(g * .275, .735, z), P(g * .48, .45, .5)) or bend(rig, f'hand_{s}', P(g * .262, .722, z - .30)); lap = lambda s, g, x=.05: reach(rig, s, P(g * x, .665, -.20), P(g * .50, .5, .3))
+    rest = lambda s, g, z=-.10: reach(rig, s, P(g * .283, .708, z), P(g * .48, .45, .5)) or bend(rig, f'hand_{s}', P(g * .280, .688, z - .30)); lap = lambda s, g, x=.05: reach(rig, s, P(g * x, .665, -.20), P(g * .50, .5, .3))
     m_, o_ = (('l', 1), ('r', -1)) if side > 0 else (('r', -1), ('l', 1))
     if kind == 'rest': rest('l', 1); rest('r', -1, -.04)
     if kind == 'lap': lap('l', 1, .035); lap('r', -1, .07); T('hand_l', 'Z', -20); T('hand_r', 'Z', 20)
     if kind == 'slouch': lap('l', 1, .10); rest('r', -1, -.02)
     if kind == 'turn': rest(*m_, -.06); lap(*o_, .02)
-    if kind == 'chin': c = rig.matrix_world @ rig.pose.bones['head'].head; reach(rig, m_[0], c + Vector((m_[1] * .035, -.115, -.055)), P(m_[1] * .30, .60, -.05)); bend(rig, f'hand_{m_[0]}', c + Vector((m_[1] * .02, -.10, .06))); rest(*o_, -.08)
+    if kind == 'chin': c = rig.matrix_world @ rig.pose.bones['head'].head; reach(rig, m_[0], c + Vector((m_[1] * .040, -.120, -.125)), P(m_[1] * .30, .60, -.05)); bend(rig, f'hand_{m_[0]}', c + Vector((m_[1] * .012, -.105, -.02))); rest(*o_, -.08)
     if kind == 'corn': lap(*m_, .085); reach(rig, o_[0], P(o_[1] * .03, .80, -.20), P(o_[1] * .45, .5, .25)); T(f'hand_{o_[0]}', 'X', 30)
     for s in 'lr':      # hands are never flat boards
         for f, a in (('index', 18), ('middle', 24), ('ring', 28), ('pinky', 32)):
