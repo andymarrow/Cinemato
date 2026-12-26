@@ -111,7 +111,7 @@ export function built(o: { light: { value: THREE.Texture | null }; fade?: { valu
         vec3 v = normalize(w - cameraPosition), N = normalize(n); if (dot(N, v) > 0.) N = -N; int kind = int(C.z + .5); vec3 a = A.rgb, glow = vec3(0.); float rough = B.y, metal = B.z, wear = C.x, F0 = .04; vec2 px = fwidth(vT), pw = vec2(fwidth(w.x) + fwidth(w.z), fwidth(w.y)) + 1e-4; float far = length(w - cameraPosition);
         vec4 L = texture2D(uLight, vL); L *= L; vec3 lamps = L.rgb*16.; float open = L.a*1.25;
         #ifdef PLANAR
-        if (any(greaterThan(abs(vL - .5), vec2(.5)))) { lamps = vec3(.34,.235,.13)*uLamp*(.35 + 1.3*texture2D(uNoise, w.xz*.0085).r); open = 1.; } float rise = clamp(w.y, 0., 30.); lamps *= exp(-rise*.05); open = mix(open, 1., 1. - exp(-rise*.6))*(N.y > .5 ? 1. : N.y < -.5 ? .30 : .55);
+        { vec2 e_ = abs(vL - .5); float out_ = smoothstep(.40, .495, max(e_.x, e_.y)); lamps = mix(lamps, vec3(.34,.235,.13)*uLamp*(.35 + 1.3*texture2D(uNoise, w.xz*.0085).r), out_); open = mix(open, 1., out_); } float rise = clamp(w.y, 0., 30.); lamps *= exp(-rise*.05); open = mix(open, 1., 1. - exp(-rise*.6))*(N.y > .5 ? 1. : N.y < -.5 ? .30 : .55);
         #endif
         vec3 T = abs(N.y) > .7 ? vec3(1.,0.,0.) : normalize(cross(vec3(0.,1.,0.), N)), U = cross(N, T);
         float along = dot(w, T); vec4 n1 = texture2D(uNoise, abs(N.y) > .7 ? w.xz*.043 : vec2(along*.05, w.y*.05)), n2 = texture2D(uNoise, abs(N.y) > .7 ? w.xz*.31 : vec2(along*.33, w.y*.021 + n1.r*.05));
