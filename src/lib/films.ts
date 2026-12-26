@@ -1,15 +1,14 @@
 /** Every film, in an order worth reading: what is on tonight, what is new, what is ours, and what is still to come. All of it from the cinemas' own times; nothing is counted that nobody posted. */
-import { DAYS_AHEAD, FILMS, findShow, isOpen, showsOn, type Film, type Show } from './programme.ts';
+import { DAYS_AHEAD, findShow, isOpen, showsOn, type Film, type Show } from './programme.ts';
 import { CINEMAS, type CinemaId } from './layout.ts';
 import { addDays, addisDay, showStart } from './time.ts';
 import { store } from './store.ts';
 
-export type Reel = Omit<Film, 'trailer'> & { trailer?: string; play?: boolean; ethiopian?: boolean; /** First day it was shown here, when a cinema said so. */ opened?: string; soon?: { day?: string; at: CinemaId[] } };
+export type Reel = Film;
 export type Want = 'now' | 'ethiopian' | 'family' | 'plays' | 'soon';
 export type Board = Map<string, Show[]>;
 
-export const all = () => FILMS as unknown as Reel[];
-export const ours = (f: Reel) => f.ethiopian ?? !!f.am; export const family = (f: Reel) => /^(animation|family)$/.test(f.genre) && !/^(R|NC-17|18)/.test(f.rating ?? '');
+export const ours = (f: Reel) => f.ethiopian ?? !!f.am; export const family = (f: Reel) => /^(animation|family)$/.test(f.genre ?? '') && !/^(R|NC-17|18)/.test(f.age ?? '');
 const start = (s: Show) => showStart(s.day, s.time);
 /** Every showing still open, by film, soonest first. */
 export function board(now = Date.now()): Board {
@@ -29,19 +28,19 @@ export const taste = {
 };
 /** 0 to 1: this very film, or films like the ones you looked at. */
 export function liking(f: Reel, films: Reel[], t: Taste, now: number) {
-  let same = 0, alike = 0, sum = 0; for (const [id, x] of Object.entries(t)) { const g = films.find((y) => y.id === id), w = fade(x, now); if (!g) continue; sum += w; if (id === f.id) same = w; else if (g.genre === f.genre || (ours(g) && ours(f))) alike += w; } return sum ? Math.min(1, same / 6 + (0.5 * alike) / sum) : 0;
+  let same = 0, alike = 0, sum = 0; for (const [id, x] of Object.entries(t)) { const g = films.find((y) => y.id === id), w = fade(x, now); if (!g) continue; sum += w; if (id === f.id) same = w; else if ((g.genre && g.genre === f.genre) || (ours(g) && ours(f))) alike += w; } return sum ? Math.min(1, same / 6 + (0.5 * alike) / sum) : 0;
 }
 
 /** A few first, by rule: most showings on the first day, new this week, and always one of our own. Then the rest, then what is coming. */
 export function shelf(films: Reel[], b: Board, now = Date.now(), t: Taste = {}) {
   const on = films.filter((f) => b.get(f.id)?.length), today = addisDay(now), first = [...b.values()].flat().reduce((d, s) => (s.day < d ? s.day : d), '9999'), many = (f: Reel) => b.get(f.id)!.filter((s) => s.day === first).length;
-  const busy = [...on].sort((x, y) => many(y) - many(x)), fresh = on.filter((f) => f.opened && f.opened <= today && f.opened > addDays(today, -7)).sort((x, y) => (x.opened! < y.opened! ? 1 : -1)), n = on.length < 3 ? on.length : on.length < 7 ? 2 : 3;
+  const busy = [...on].sort((x, y) => many(y) - many(x)), /* the opening day a cinema had announced */ fresh = on.filter((f) => f.soon?.day && f.soon.day <= today && f.soon.day > addDays(today, -7)).sort((x, y) => (x.soon!.day! < y.soon!.day! ? 1 : -1)), n = on.length < 3 ? on.length : on.length < 7 ? 2 : 3;
   const top: Reel[] = []; for (const f of [busy[0], fresh.find((x) => x !== busy[0]), ...busy]) if (f && top.length < n && !top.includes(f)) top.push(f); const own = busy.find(ours); if (own && top.length && !top.some(ours)) top.length > 1 ? (top[top.length - 1] = own) : on.length > 1 && top.push(own);
   const score = new Map(on.map((f) => [f, Math.log2(1 + many(f)) + 1.5 * liking(f, films, t, now)])), rest = on.filter((f) => !top.includes(f)).sort((x, y) => score.get(y)! - score.get(x)!); return { top, rest, soon: coming(films, b, now) };
 }
 /** Announced and not on yet. A day that has passed without a showing is a promise nobody kept: it goes. */
 export const coming = (films: Reel[], b: Board, now = Date.now()) => films.filter((f) => f.soon && !b.get(f.id)?.length && !(f.soon.day && f.soon.day < addisDay(now))).sort((x, y) => ((x.soon!.day ?? '9') < (y.soon!.day ?? '9') ? -1 : 1));
-export const suits = (f: Reel, w: Want) => (w === 'ethiopian' ? ours(f) && !f.play : w === 'family' ? family(f) : w === 'plays' ? !!f.play : true);
+export const suits = (f: Reel, w: Want) => (w === 'ethiopian' ? ours(f) && f.kind === 'film' : w === 'family' ? family(f) : w === 'plays' ? f.kind === 'play' : true);
 /** Only filters that narrow something down. */
 export function wants(films: Reel[], b: Board, now = Date.now()): Want[] {
   const on = films.filter((f) => b.get(f.id)?.length), soon = coming(films, b, now), some = [...on, ...soon]; return (['now', 'ethiopian', 'family', 'plays', 'soon'] as Want[]).filter((w) => (w === 'now' ? on.length : w === 'soon' ? soon.length && on.length : some.some((f) => suits(f, w)) && !some.every((f) => suits(f, w))));
@@ -61,7 +60,4 @@ export const left = {
   last(now = Date.now()): (Left & { at: Show }) | null { const l = store.read<Left | null>(LEFT, null), s = l && typeof l.show === 'string' && Array.isArray(l.seats) && l.seats.length ? findShow(l.show, now) : undefined; return s && isOpen(s, now) ? { ...l!, at: s } : null; },
 };
 
-/** Muted colours for films nobody has given one, the same one every time. */
-const HUES = ['#b8553a', '#3f7f77', '#a8823a', '#5a6fa8', '#8a5a86', '#6f8a4a', '#a85a63', '#4a7f9c'];
-export const hue = (f: Reel) => f.tint || HUES[[...f.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
 /** Films with a drawing of our own to put on the screen when there is no connection. */ export const DRAWN = ['doomsday', 'jumanji', 'birds', 'mayaye', 'kifle'];

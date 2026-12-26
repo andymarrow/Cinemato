@@ -18,6 +18,8 @@ const layers = {} as Record<Place, GainNode>; let here: Place = 'city', near = 1
 function mix(slow = 0.27) { if (!ac) return; for (const p of Object.keys(layers) as Place[]) layers[p].gain.setTargetAtTime(p === here ? LEVEL[p] * near : 0, ac.currentTime, slow); }
 /** Moves the ears: over the city, on the street, in the lobby, inside a hall of so many seats. Fades over in about 0.8 s. */
 export function place(p: Place, seats?: number) { here = p; near = 1; if (p === 'city' || p === 'street') open = p; if (seats) room_(sizeOf(seats)); mix(); }
+/** The place holds its breath while a trailer plays on a page. */
+export function hush(v: boolean) { near = v ? 0.08 : 1; mix(0.4); }
 /** The hall you are in decides how long a sound hangs. */
 function room_(s: number) { if (Math.abs(s - size) < 0.02 && hall?.buffer) return; size = s; if (!ac) return; const b = ac.createBuffer(2, Math.ceil(ac.sampleRate * ring(s)), ac.sampleRate); for (const c of [0, 1]) b.copyToChannel(clap(ac.sampleRate, s, c), c); hall.buffer = b; }
 /** 0 outside, about 0.1 in the lobby, 0.2 and more inside a hall, 1 when the lights are down. Below 0.1 the film itself is speaking and the hall holds its breath. */
