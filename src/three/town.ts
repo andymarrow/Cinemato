@@ -165,7 +165,7 @@ export function town(kit: Kit, a: { gone: ReturnType<typeof screen>; map: TownMa
   };
   // the road and everybody on it
   const lo = Math.min(...runs.map((q) => Math.min(...[-160, -80, 0, 80, 160].map((x) => q.l.z(x))) - q.w)), hi = Math.max(...runs.map((q) => Math.max(...[-160, -80, 0, 80, 160].map((x) => q.l.z(x))) + q.w)), wheels = [...fleet.flatMap((f) => f.m), shade, beam, tail]; sight.zone(new THREE.Box3(new THREE.Vector3(-180, -1, lo - 8), new THREE.Vector3(180, 5, hi + 8)), (v) => wheels.forEach((m) => (m.visible = v)));
-  move(0); return { group: g, sight, update: move, env: [paintJob, leafy, body, ...skin] };
+  move(0); return { group: g, sight, update: move, dispose: () => ridge.dispose(), env: [paintJob, leafy, body, ...skin] };
 }
 
 /** Clear glazing: invisible head-on, mirrors the real street at a glance. */

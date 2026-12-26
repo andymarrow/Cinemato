@@ -68,6 +68,8 @@ export class City {
   /** Height of the land in metres above the middle of the map. */
   height(x: number, z: number) { const u = Math.min(NX - 1.001, Math.max(0, ((x + HX) / (2 * HX)) * (NX - 1))), v = Math.min(NZ - 1.001, Math.max(0, ((z + HZ) / (2 * HZ)) * (NZ - 1))), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * NX + i, h = this.near; return UP * ((h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + NX] * (1 - a) + h[o + NX + 1] * a) * b); }
   spot(id: CinemaId) { return this.spots.find((s) => s.c.id === id)!; }
+  /** While you are at a cinema its big sheets leave the graphics chip; they return when the city is drawn again. */ sleep() { for (const t of [this.files.ground, ...this.files.near]) t?.dispose(); }
+  /** Unpacks what the first picture needs, before the curtain opens. */ async stir(id: CinemaId) { const i = this.spots.findIndex((s) => s.c.id === id); await Promise.all([this.files.ground, this.files.near[i]].map((t) => (t?.image instanceof HTMLImageElement ? t.image.decode().catch(() => {}) : null))); }
   update(dt: number, chosen: CinemaId, pr: number) {
     const a = this.sharp.uAt.value; if (this.shown !== chosen) { a.z -= dt * 2.4; if (a.z <= 0 || !this.shown) { const s = this.spot(chosen), t = this.files.near[this.spots.indexOf(s)]; this.shown = chosen; this.sharp.uNear.value = t; a.set(at(s.c.at).x, at(s.c.at).z, 0); } } else a.z = Math.min(1, a.z + dt * 1.4);
     this.time.value += dt; this.pr.value = pr; for (const s of this.spots) { const to = +(s.c.id === chosen); s.k.value += (to - s.k.value) * (1 - Math.exp(-dt * 5)); } }

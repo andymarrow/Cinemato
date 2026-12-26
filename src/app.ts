@@ -109,11 +109,11 @@ export class App {
   /** Down through the evening to the front door. */
   async visit() {
     if (this.busy) return; this.busy = true; wake(); this.sensors(); fx.whoosh(); const c = this.cinema, bar = this.ui.querySelector<HTMLElement>('.cta')!; bar.classList.add('going'); const still = this.trip.here();
-    try { const dive = this.stage.dive(); await this.stage.fetch(c.id, (f) => bar.style.setProperty('--k', String(f))); await dive; if (!still()) return; await this.veil(true); await this.stage.open(c.id); }
+    try { const dive = this.stage.dive(); await this.stage.prepare(c.id, (f) => bar.style.setProperty('--k', String(f))); await dive; if (!still()) return; await this.veil(true); await this.stage.open(c.id); }
     catch (e) { if (!still()) return; console.error(e); this.busy = false; this.veil(false); bar.classList.remove('going'); this.stage.choose(c.id); this.toast(t().offline); return; }
     this.busy = false; this.arriving = true; this.go('street'); this.stage.arrive(); this.veil(false);
   }
-  async toCity() { if (this.busy) return; this.busy = true; room(0); fx.whoosh(); await this.veil(true); this.busy = false; this.go('city'); this.stage.toCity(this.cinema.id); this.veil(false); }
+  async toCity() { if (this.busy) return; this.busy = true; room(0); fx.whoosh(); await this.veil(true); await this.stage.city.stir(this.cinema.id); this.busy = false; this.go('city'); this.stage.toCity(this.cinema.id); this.veil(false); }
   /** Opens a saved ticket, wherever its cinema is. */
   async recall(b: Booking) {
     if (this.busy) return; const c = cinemaOf(hallOf(b.show.hall).cinema); this.taken = new Set();

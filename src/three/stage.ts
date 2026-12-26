@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { light, TONE } from './shaders';
 import { clearSurfaces, surface, type Kit, type Opt } from './surface';
+import { Pictures } from './pictures';
 import { Projector } from './film';
 import { HallModel, FAR, NEAR } from './hall';
 import { screen, sides, town, glass, type Place, type TownMap } from './town';
@@ -46,15 +47,23 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; this.renderer.autoClear = false; this.pr = Math.min(devicePixelRatio, 2);
     this.wide.layers.enable(FAR); this.wide.layers.enable(OUT); this.eyes.layers.enable(NEAR);
+    canvas.addEventListener('webglcontextlost', () => this.lost()); canvas.addEventListener('webglcontextrestored', () => void this.found()); if (import.meta.env.PROD) this.renderer.debug.checkShaderErrors = false;
     addEventListener('resize', () => this.resize()); this.resize();
     document.addEventListener('visibilitychange', () => { this.running = !document.hidden; if (document.hidden) this.loop.stop(); else this.loop.start(); });
   }
   resize() { this.W = innerWidth; this.H = innerHeight; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(this.W, this.H, false); }
 
-  cinema: Cinema = CINEMAS[0]; /** Over the city, or at a cinema. */ where: 'city' | 'cinema' = 'city'; city!: City; chosen: CinemaId = 'century'; private base = ''; private built?: Files; private coming = new Map<CinemaId, Promise<Files>>(); private shared!: { cars: Record<string, THREE.BufferGeometry>; carsFar: Record<string, THREE.BufferGeometry>; people: Record<string, THREE.BufferGeometry>; peopleFar: Record<string, THREE.BufferGeometry>; trees: Record<string, THREE.BufferGeometry>; carTex: THREE.Texture[]; leaf: THREE.Texture; faces: THREE.Texture[]; props: Record<string, THREE.BufferGeometry> }; private cube!: THREE.WebGLCubeRenderTarget; private street0?: THREE.Texture;
+  cinema: Cinema = CINEMAS[0]; /** Over the city, or at a cinema. */ where: 'city' | 'cinema' = 'city'; city!: City; chosen: CinemaId = 'century'; private base = ''; private built?: Files; private coming = new Map<CinemaId, Promise<Files>>(); private shared!: { cars: Record<string, THREE.BufferGeometry>; carsFar: Record<string, THREE.BufferGeometry>; people: Record<string, THREE.BufferGeometry>; peopleFar: Record<string, THREE.BufferGeometry>; trees: Record<string, THREE.BufferGeometry>; carTex: THREE.Texture[]; leaf: THREE.Texture; faces: THREE.Texture[]; props: Record<string, THREE.BufferGeometry> }; private cube!: THREE.WebGLCubeRenderTarget; private street0?: THREE.WebGLRenderTarget;
   private small = Math.min(innerWidth, innerHeight) < 600; private modest = this.small && ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
   private tl = new THREE.TextureLoader(); private gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  private tex = (name: string, o: { flip?: boolean; data?: boolean; tile?: boolean; uv1?: boolean } = {}) => this.tl.loadAsync(`${this.base}${name}.webp`).then((t) => { const im = t.image as HTMLImageElement; if (this.modest && im.width > 512) { const c = document.createElement('canvas'); c.width = im.width / 2; c.height = im.height / 2; c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height); (t as THREE.Texture).image = c; } t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.flipY = !!o.flip; t.anisotropy = o.uv1 ? 2 : this.small ? 4 : 8; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.uv1) t.channel = 1; return t as THREE.Texture; });
+  private pictures = new Pictures();
+  /** Small phones get the paint of cars and the clothes of people at half size: they never fill the display there. */
+  private share = (name: string) => (w: number) => (this.modest && w > 512) || (this.small && ((w > 1024 && /^vehicles/.test(name)) || (w > 512 && /^person/.test(name)))) ? 0.5 : 1;
+  private tex = async (name: string, o: { flip?: boolean; data?: boolean; tile?: boolean; uv1?: boolean } = {}) => {
+    const url = `${this.base}${name}.webp`, far = name.startsWith('city/') || name.endsWith('/front'); let t: THREE.Texture | undefined; if (!far) t = await this.pictures.load(fetch(url).then((r) => { if (!r.ok) throw new Error(name); return r.blob(); }), !!o.flip, this.share(name));
+    else { t = (await this.tl.loadAsync(url)) as THREE.Texture; const im = t.image as HTMLImageElement; if (this.modest && im.width > 512) { const c = document.createElement('canvas'); c.width = im.width / 2; c.height = im.height / 2; c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height); t.image = c; } t.flipY = !!o.flip; } // the city comes back often: the browser keeps those
+    t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = o.uv1 ? 2 : this.small ? 4 : 8; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.uv1) t.channel = 1; return t;
+  };
   private model = async (name: string): Promise<Meshes> => {
     const loose = (g: THREE.BufferGeometry) => { for (const [k, a] of Object.entries(g.attributes)) { const c = a.itemSize, f = new Float32Array(a.count * c); for (let i = 0; i < a.count; i++) for (let j = 0; j < c; j++) f[i * c + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, c)); } return g; };
     const g = await this.gl.loadAsync(`${this.base}${name}.glb`); g.scene.updateMatrixWorld(true); const out: Meshes = []; g.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry = loose(o.geometry).applyMatrix4(o.matrixWorld); o.userData.of = o.parent && o.parent !== g.scene ? o.parent.name : o.name; out.push(o); } }); return out;
@@ -69,7 +78,7 @@ export class Stage {
       Promise.all(SCANS.map(async (x) => [x, await T(tex('t-' + x, { tile: true })), await T(tex('n-' + x, { tile: true, data: true }))] as const)), Promise.all([0, 1, 2, 3, 4, 5].map((i) => T(tex('person-' + i)))), Promise.all([T(tex('vehicles')), T(tex('vehicles_m', { data: true })), T(tex('vehicles_e'))]), T(tex('foliage')), Promise.all(films.map((f) => T(tex('film-' + f, { flip: true })))),
       buf('city/land.bin'), buf('city/blocks.bin'), buf('city/roads.bin'), T(tex('city/ground')), Promise.all(CINEMAS.map((c) => T(tex(c.id + '/front', { flip: true })))), Promise.all(CINEMAS.map((c) => T(tex('city/' + c.id))))] as const);
     const kit = this.kit; for (const [x, a, b] of scans) { kit.tex['t-' + x] = a; kit.tex['n-' + x] = b; }
-    this.projector = new Projector(Object.fromEntries(films.map((f, i) => [f, S[i]]))); const pm = new THREE.PMREMGenerator(this.renderer); kit.soft.value = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+    this.projector = new Projector(Object.fromEntries(films.map((f, i) => [f, S[i]]))); this.softLight();
     this.shared = { cars: one(cars), carsFar: one(carsFar), people: one(people), peopleFar: one(peopleFar), trees: one(trees), carTex, leaf, faces, props: { ...one(props), ...one(people) } };
     this.cube = new THREE.WebGLCubeRenderTarget(this.small ? 256 : 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); ground.anisotropy = 8; near.forEach((x) => (x.anisotropy = 8)); this.city = new City({ ground, land, blocks, roads, fronts, near }, this.modest);
   }
@@ -79,16 +88,22 @@ export class Stage {
     if (progress) { this.hear.set(id, progress); progress(this.far.get(id) ?? 0); } const had = this.coming.get(id); if (had) return had; this.far.set(id, 0); const c = cinemaOf(id), d = id + '/', { tex, model, file } = this; let n = 0; const names = ['mall', 'site', 'lid', 'lobby', 'town', ...(id === 'century' ? ['tower', 'lid_sign'] : [])], total = names.length + 4 + c.halls.length * 3; const t = <X>(p: Promise<X>) => p.then((x) => { const k = ++n / total; this.far.set(id, k); this.hear.get(id)?.(k); return x; });
     const job = Promise.all([t(model(d + 'mall')), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town' })))), t(file(d + 'town.bin').then((r) => r.arrayBuffer())), t(file(d + 'town.json').then((r) => r.json())), t(file(d + 'place.json').then((r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true }))]); return { h, geo, house, film }; }))])
       .then(([mall, T, bin, map, place, H]) => ({ c, mall, T: Object.fromEntries(names.map((x, i) => [x, T[i]])), bin: new Int16Array(bin), map, place, H }));
-    this.coming.set(id, job); job.catch(() => this.coming.delete(id)).finally(() => this.hear.delete(id)); for (const k of this.coming.keys()) if (this.coming.size > 2 && k !== id && k !== this.built?.c.id) this.coming.delete(k); return job;
+    this.coming.set(id, job); job.catch(() => this.coming.delete(id)).finally(() => this.hear.delete(id)); for (const k of this.coming.keys()) if (this.coming.size > 2 && k !== id && k !== this.built?.c.id) { this.coming.get(k)!.then((f) => this.toss(f)).catch(() => {}); this.coming.delete(k); } return job;
+  }
+  /** Fetches a cinema and hands its pictures to the graphics chip one by one, while the flight there still plays. */
+  async prepare(id: CinemaId, progress?: (f: number) => void) {
+    const f = await this.fetch(id, progress); if (this.where === 'city' && this.built && this.built.c.id !== id) this.leave(); for (const t of this.sheets(f)) { await new Promise((r) => setTimeout(r, 24)); if (this.where !== 'city' || !this.pictures.waiting(t)) continue; this.renderer.initTexture(t); }
   }
   /** Clears one cinema away and builds another. */
   async open(id: CinemaId, progress?: (f: number) => void) {
-    if (this.built?.c.id === id) { progress?.(1); return; } const f = await this.fetch(id, progress); Object.assign(this.shared.props, await (this.lightly ??= this.model('light').then((l) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]))).catch(() => ({})))); this.leave(); this.built = f; this.build(f);
+    if (this.built?.c.id === id) { progress?.(1); return; } const f = await this.fetch(id, progress); Object.assign(this.shared.props, await (this.lightly ??= this.model('light').then((l) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]))).catch(() => ({})))); this.moving = true; try { this.leave(); this.built = f; this.build(f); await this.settleIn(); } finally { this.moving = false; }
   }
   private lightly?: Promise<Record<string, THREE.BufferGeometry>>; 
+  private toss(f: Files) { this.sheets(f).forEach((t) => t.dispose()); }
+  private sheets(f: Files) { return [...Object.values(f.T), ...f.H.flatMap((x) => [x.house, x.film])]; }
   private leave() {
     const old = this.built; if (!old) return; this.clearRoute(); this.window.show = false; this.halls.forEach((h) => { this.scene.remove(h.group); h.dispose(); }); this.halls.clear(); this.hall = undefined;
-    this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearSurfaces(); [...Object.values(old.T), ...old.H.flatMap((x) => [x.house, x.film])].forEach((t) => t.dispose()); this.street0?.dispose(); this.coming.delete(old.c.id); this.built = undefined;
+    this.town.dispose(); this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearSurfaces(); this.toss(old); this.street0?.dispose(); this.street0 = undefined; this.coming.delete(old.c.id); this.built = undefined;
     this.outside = new THREE.Group(); this.lid = new THREE.Group(); this.lobby = new THREE.Group(); this.rings = []; this.words = []; this.signT = -10; this.lidT = this.lidTo = 0; this.fade.value = 1; light.uSign.value = 0;
   }
   private build({ c, mall, T, bin, map, place, H }: Files) {
@@ -116,14 +131,27 @@ export class Stage {
     }
     for (let i = 0; letters['ring' + String(i).padStart(2, '0')]; i++) this.rings.push(letters['ring' + String(i).padStart(2, '0')]); for (let i = 0; letters['word' + i]; i++) this.words.push(letters['word' + i]);
     // reflections: the open street with the building standing in it
-    this.outside.add(this.lobby, this.lid); const set = new THREE.Scene(); set.add(this.outside); this.lobby.visible = false; this.glassMat.visible = false; const pm = new THREE.PMREMGenerator(this.renderer);
-    const eye = new THREE.CubeCamera(0.5, 2000, this.cube); eye.position.set(0, 5, 9); this.renderer.autoClear = true; eye.update(this.renderer, set); this.glassMat.uniforms.uEnv.value = this.cube.texture;
-    const street = (this.street0 = pm.fromCubemap(this.cube.texture as THREE.CubeTexture).texture); this.renderer.autoClear = false; this.glassMat.visible = true; kit.env.value = street; this.outside.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap) m.envMap = street; }); pm.dispose();
+    this.outside.add(this.lobby, this.lid);
     this.outside.traverse((o) => o.layers.set(OUT)); this.scene.add(this.outside);
     for (const x of H) { const m = new HallModel(x.h, x.geo, { house: x.house, film: x.film }, s.props, kit, s.faces); this.halls.set(x.h.id, m); this.scene.add(m.group); m.group.visible = false; const chairs = new THREE.Box3().setFromPoints(m.seats.map((q) => v3(q.x, q.y + 0.7, q.z))).expandByScalar(0.8).translate(m.group.position); this.town.sight.zone(chairs, (v) => m.crowd(v)); }
-    // warm the shaders up so that the first flight does not stutter
-    this.halls.forEach((h) => (h.group.visible = true)); this.eyes.layers.enableAll(); this.renderer.compile(this.scene, this.eyes); this.eyes.layers.set(0); this.eyes.layers.enable(NEAR); this.halls.forEach((h) => (h.group.visible = false));
   }
+  /** Gets everything ready behind the curtain: shaders first, so that nothing waits for them, then the reflections. */
+  private async settleIn() {
+    this.halls.forEach((h) => (h.group.visible = true)); this.eyes.layers.enableAll(); await this.renderer.compileAsync(this.scene, this.eyes); this.eyes.layers.set(0); this.eyes.layers.enable(NEAR); this.halls.forEach((h) => (h.group.visible = false)); this.bakeStreet();
+  }
+  private moving = false; private soft?: THREE.WebGLRenderTarget;
+  /** Even light from a plain room, for whatever stands indoors. */
+  private softLight() { const pm = new THREE.PMREMGenerator(this.renderer), old = this.soft, had = this.kit.soft.value; this.soft = pm.fromScene(new RoomEnvironment(), 0.04); this.kit.soft.value = this.soft.texture; pm.dispose(); this.scene.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap === had) m.envMap = this.soft!.texture; }); old?.dispose(); }
+  /** Reflections: the open street with the building standing in it, whole and closed. */
+  private bakeStreet() {
+    const set = new THREE.Scene(), lift = this.lid.position.y, faded = this.fade.value, seen = this.lid.visible, old = this.street0; this.town.sight.all(); this.lid.position.y = 0; this.fade.value = 1; this.lid.visible = true; const glass = this.glassMat.uniforms.uFade.value; this.glassMat.uniforms.uFade.value = 1; const lobby = this.lobby.visible; this.lobby.visible = false; this.glassMat.visible = false; set.add(this.outside);
+    const eye = new THREE.CubeCamera(0.5, 2000, this.cube), pm = new THREE.PMREMGenerator(this.renderer); eye.layers.enableAll(); eye.position.set(0, 5, 9); this.renderer.autoClear = true; eye.update(this.renderer, set); this.glassMat.uniforms.uEnv.value = this.cube.texture;
+    this.street0 = pm.fromCubemap(this.cube.texture as THREE.CubeTexture); this.renderer.autoClear = false; pm.dispose(); this.glassMat.visible = true; const street = (this.kit.env.value = this.street0.texture); this.outside.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap) m.envMap = street; });
+    old?.dispose(); this.scene.add(this.outside); this.lobby.visible = lobby; this.lid.position.y = lift; this.fade.value = faded; this.lid.visible = seen; this.glassMat.uniforms.uFade.value = glass;
+  }
+  /** The phone took the graphics chip away, usually while the app was put aside. Files come back by themselves; what was baked here is baked again. */
+  private lost() { this.moving = true; }
+  private async found() { try { await this.pictures.again(); this.softLight(); if (this.built) this.bakeStreet(); } catch (e) { console.error(e); } this.moving = false; }
   private stand = 48;
   /** The big screen on a front plays the film you are looking at. */
   private board(g: THREE.BufferGeometry, fade: THREE.IUniform) {
@@ -150,7 +178,7 @@ export class Stage {
     return new Promise<void>((r) => { this.done?.(); this.done = r; });
   }
   arrive() {
-    this.where = 'cinema'; this.wide.near = 1; this.wide.far = 3000; const g = this.front(); this.pose = { p: g.p.clone().add(v3(-g.p.x * 0.4, 24, g.p.z * 0.75)), t: g.t.clone().add(v3(-18, 60, 0)), fov: 46 }; this.signT = this.reduced ? 0 : -1.7;
+    this.where = 'cinema'; this.city.sleep(); this.wide.near = 1; this.wide.far = 3000; const g = this.front(); this.pose = { p: g.p.clone().add(v3(-g.p.x * 0.4, 24, g.p.z * 0.75)), t: g.t.clone().add(v3(-18, 60, 0)), fov: 46 }; this.signT = this.reduced ? 0 : -1.7;
     return this.fly(this.front, 4.4, 0, STREET);
   }
   /** From the pavement across the street, with the whole front in the frame. */
@@ -234,7 +262,7 @@ export class Stage {
       const q = path.getPointAt(this.walk()); const dist = this.fit(15, 15, 32); return { p: q.clone().add(v3(dist * 0.1, dist * 0.8, dist * 0.6)), t: q, fov: 32 }; }, 1.8);
   }
   private walk() { return ease(THREE.MathUtils.clamp((this.routeT - 0.9) / Math.max(4, (this.route?.userData.L ?? 1) / 6), 0, 1)); }
-  clearRoute() { if (this.route) { this.scene.remove(this.route); this.route = undefined; } }
+  clearRoute() { if (this.route) { this.scene.remove(this.route); this.route.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); this.route = undefined; } }
 
   /** A photograph of what you will see, for the ticket. */
   /** Lays a page element of w by h pixels over the cinema screen, as wide as the screen and centred on it. */
@@ -280,6 +308,7 @@ export class Stage {
     const w = this.wide; w.fov = this.pose.fov; w.aspect = this.W / this.H; const rel = this.pose.p.clone().sub(this.pose.t); const amp = this.reduced ? 0 : 0.05; const at = this.pose.t.clone(); this.turned(rel, at, dt); rel.applyAxisAngle(v3(0, 1, 0), -this.tilt.x * amp + Math.sin(light.uTime.value * 0.22) * amp * 0.22); w.position.copy(at).add(rel); w.position.y = Math.max(1.4, w.position.y + this.tilt.y * amp * rel.length() * 0.4); w.lookAt(at); w.setViewOffset(this.W, this.H, o.x, o.y, this.W, this.H); w.updateProjectionMatrix(); w.updateMatrixWorld();
   }
   tick(dt: number) {
+    if (this.moving) return; // the last picture stays while rooms are being changed
     light.uTime.value += dt; if (this.where === 'city') { this.camera(dt); this.city.update(dt, this.chosen, this.renderer.getPixelRatio()); const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear(); r.render(this.city.scene, this.wide); this.onFrame?.(dt); return; }
     const full = this.window.show && this.window.t >= 1 && this.window.to.w >= this.W - 1 && this.window.to.h >= this.H - 1;
     this.projector.update(this.renderer, dt); this.halls.forEach((h) => h.group.visible && h.update(dt)); light.uTint.value.lerp(this.hueTo, 1 - Math.exp(-dt * 3.2)); this.cinema.halls.forEach((h, i) => (this.rings4.uLit.value[i] = this.halls.get(h.id)!.on)); if (!full) { this.town.update(dt, this.wide.position); this.gone.update(this.wide.position, Math.abs(this.orbit.y) > 0.06 || this.orbit.z < 0.95, dt); }
