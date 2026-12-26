@@ -1,0 +1,58 @@
+name: times
+# Reads the cinemas' public channels every three hours and keeps shared/times.json true. What was refused, and why, is in each run's summary.
+on:
+  schedule: [{ cron: '23 */3 * * *' }]
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: times }
+jobs:
+  read:   # opens pictures from outside, so it holds no right to write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions: { contents: read }
+    outputs: { changed: '${{ steps.read.outputs.changed }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.repository.default_branch }}', persist-credentials: false }
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-amh tesseract-ocr-script-ethi python3-pil python3-numpy
+      - uses: actions/cache@v4
+        with: { path: tools/times/.old, key: old-eng-4.1.0 }
+      - name: The second reader's letters
+        run: |
+          mkdir -p tools/times/.old && cd tools/times/.old
+          [ -f eng.traineddata ] || curl -fsSL --retry 3 -o eng.traineddata https://raw.githubusercontent.com/tesseract-ocr/tessdata/4.1.0/eng.traineddata
+          echo 'daa0c97d651c19fba3b25e81317cd697e9908c8208090c94c3905381c23fc047  eng.traineddata' | sha256sum -c -
+      - id: read
+        run: |
+          /usr/bin/python3 tools/times/read.py
+          git diff --quiet -- shared/times.json || echo changed=true >> "$GITHUB_OUTPUT"
+      - if: steps.read.outputs.changed
+        uses: actions/upload-artifact@v4
+        with: { name: times, path: shared/times.json, retention-days: 7 }
+  keep:   # a push made with this token starts no other workflow
+    needs: read
+    if: needs.read.outputs.changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.repository.default_branch }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: times, path: new }
+      - name: The app must accept it whole
+        run: node tools/times/accept.ts new/times.json
+      - run: |
+          mv new/times.json shared/times.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add shared/times.json
+          git diff --cached --quiet && exit 0
+          git commit -qm 'New times from the cinemas'
+          for i in 1 2 3; do
+            git push -q && exit 0
+            git pull -q --rebase || { git rebase --abort; echo 'shared/times.json was changed by somebody else: left for the next run'; exit 0; }
+          done
+          exit 1

@@ -40,18 +40,29 @@ It carries a test signature. Google Play needs your own key, which must never be
 | `src/app.ts` | Every screen and the flow between them. |
 | `src/ui/` | Small parts: glass, trailer player, `settle` sitting down, `plan` and `card` the hall plan and the picture to send, `phone` sharing, calendar, map and reminder. |
 | `src/lib/` | Layout, view scoring, Ethiopian time, programme, booking client, `party`, `link`, `tonight` (what your next ticket needs from you now). |
+| `shared/times.json`, `films.json` | What is on, as the cinemas posted it, and the films with their official trailers. Bundled, then refreshed every hour from this repository, so new times and films need no new app. |
+| `tools/times/` | Reads the cinemas' public Telegram channels into `shared/times.json`. `.github/workflows/times.yml` runs it every three hours. |
 | `server/` | Holds, bookings, the rule that a seat is sold once, and limits for each address (`WRITES`, `READS` a minute; `PROXY=1` behind a proxy that names the real address). |
 | `blender/mid.mjs` | Makes `light.glb`: seats, people and trees with fewer faces, for a few metres away. Run `node blender/mid.mjs` again after exporting any of them. |
 
+## Times
+
+`tools/times/read.py` looks at each cinema's newest posts, finds the programme and reads it: posters with two different text readers that must agree, typed posts as they are. Then it checks opening hours, two films in one hall, dates against the day of the post, and every title. The newest post wins. Whatever is in doubt is not published: that day says "Times not posted yet", and the reason stands in the summary of the run. Nothing is ever guessed.
+
+    python3 tools/times/test_read.py             # against what a person read off 29 real posts
+    python3 tools/times/read.py --out /tmp/t.json   # read now, without touching the app's file (needs tesseract, Pillow, numpy, see times.yml)
+
+A new film appears by itself with its posted title. To give it a trailer, a genre or an Amharic name, add it to `shared/films.json`; everybody has it within the hour. `?fixed` on a development address gives a made-up full programme, for trying screens.
+
 ## Before opening it to the public
 
-- **Seat plan and prices** are placeholders, see `docs/design-brief.md`. Edit `shared/cinemas.json`, then run `CINEMA=<id> python3 blender/halls.py` and `python3 blender/pack.py <id>`. Times are in `src/lib/programme.ts`.
-- **Ask each cinema** before using its name. Three of them publish no times online; the app shows "Sample times" there.
+- **Seat plan and prices** are placeholders, see `docs/design-brief.md`. Edit `shared/cinemas.json`, then run `CINEMA=<id> python3 blender/halls.py` and `python3 blender/pack.py <id>`.
+- **Ask each cinema** before using its name. Addis Cinema Complex, Ambassador and Cinema Ethiopia share [one channel](https://t.me/cinema_ethiopia), which posts photographs of a printed table. Those are not read; the app says "Times not posted yet" and opens the channel.
 - **Host the server** and build with `VITE_API_URL`. Without it, tickets say "Preview ticket".
 - **Links to friends** need a public web address: build with `VITE_SITE_URL=https://...`. Without it the Android app shares the picture and the words only. The web app uses its own https address.
 - **Amharic** on every screen needs a native reader's eye.
 - **Payment** is at the counter. Telebirr or CBE Birr needs the cinema's merchant account; bookings already carry a `status`.
-- **Trailers:** each film in `src/lib/programme.ts` names its official YouTube trailer. When you sit down, YouTube's own player stands on the screen (`src/ui/trailer.ts`); everywhere else the screens show the trailer's published pictures, loaded from YouTube. Nothing is copied into the app: trailers belong to their studios. With no connection, an original picture stands in.
+- **Trailers:** each film in `shared/films.json` names its official YouTube trailer. When you sit down, YouTube's own player stands on the screen (`src/ui/trailer.ts`); everywhere else the screens show the trailer's published pictures, loaded from YouTube. Nothing is copied into the app: trailers belong to their studios. With no connection, an original picture stands in.
 
 ## Credits
 

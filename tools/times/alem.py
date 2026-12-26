@@ -105,6 +105,8 @@ def poster(eye, films, names):
             if any(p[1] > 5 for p in ps) and block: raise Doubt(f'something at line {round(c)} is not clear')
             continue
         if not block: raise Doubt('times stand above the first title')
+        for i, p in enumerate(ps):   # beside times there may be only a dividing mark, or 'and' with a time after it; anything else is a time in pieces
+            if p[0] > T + 8 and 3 < p[1] <= 18 and not (p[1] > 11 and i + 1 < len(ps) and ps[i + 1][1] > 18 and ps[i + 1][0] - p[0] - p[1] < 16): raise Doubt(f'something at line {round(c)} is not clear')
         if any(p[1] > 51 or (p[1] > 32 and not p[2]) for p in times): 
             times = [p for p in times if p[0] > T + 8]   # the tail of a long day name
             if not times or any(p[1] > 51 or (p[1] > 32 and not p[2]) for p in times): raise Doubt(f'a time at line {round(c)} is not clear')

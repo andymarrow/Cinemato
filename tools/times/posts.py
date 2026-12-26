@@ -71,9 +71,16 @@ def typed(text, posted, films, names):
 
 
 CALLED_OFF = re.compile(r'አይታይም|አይኖርም|የማይታይ|የማይተይ|ተሰር[ዟዞ]|ተሰረዘ|cancel+ed|postponed|will not be (shown|screened)|no (shows?|screenings?) (today|tomorrow)', re.I)
-def called_off(text, posted):
-    """The day something is called off. Which showing is not worked out: the whole day is held back."""
-    return posted + timedelta(days=bool(re.search(r'ነገ|tomorrow', text, re.I)) and not re.search(r'ዛሬ|today', text, re.I)) if CALLED_OFF.search(text) else None
+ALTERED = re.compile(r'show ?times? (update|change|added)|time (update|change)|rescheduled|(extra|additional) (screening|show)|new show ?time|ሰዓት (ለውጥ|ተቀይሯል)|ተቀይሯል|ተለውጧል', re.I)
+def altered(text, posted):
+    """The days a post in words calls something off or moves it. What exactly is not worked out: those days are held back until a new list is posted."""
+    if re.search('schedule *🎬', text, re.I) or not (CALLED_OFF.search(text) or ALTERED.search(text)): return []
+    days = set()
+    for m in re.finditer(r'\b(' + '|'.join(MONTHS) + r')[A-Z]*\.? ?(\d{1,2})(?!\d)((?: ?(?:&|,|-|AND) ?\d{1,2}(?![\d:]))*)', text.upper()):
+        n = [int(m[2]), *map(int, re.findall(r'\d+', m[3]))]; n = list(range(n[0], n[1] + 1)) if '-' in m[3] and len(n) == 2 else n; days |= {in_year((MONTHS.index(m[1]) + 1, x), posted) for x in n if 0 < x < 32}
+    if re.search(r'ነገ|tomorrow', text, re.I): days.add(posted + timedelta(days=1))
+    if not days or re.search(r'ዛሬ|\btoday\b', text, re.I): days.add(posted)
+    return sorted(days - {None})
 
 
 COMING = re.compile(r'coming soon|\bis coming\b|\bcoming to\b|\bstarts\b|\bbegins? screening\b|\bhits\b|\bhitting\b|\barrives?\b|\bopens?\b|\bpremieres?\b|days? away from|showing tomorrow|\bin theaters\b|በቅርብ ቀን|በቅርቡ', re.I)
