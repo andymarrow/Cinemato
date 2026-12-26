@@ -65,7 +65,7 @@ function foot(soft: number, echo: boolean, delay = 0, to: AudioNode = echo ? out
 
 // ---- for whoever moves the people and the seats ------------------------------
 /** A seat takes your weight. `big` is the size of the hall, 0 to 1 (see sizeOf), and decides the echo; left out, the hall you are in. */
-export function thump(big?: number) { if (big != null) room_(big); hit(95, 0.16, 0.42, 0.8, 'lowpass', 48, 0, out, true); hit(420, 0.1, 0.07, 0.7, 'bandpass', 180, 0.02, out, true); hit(2400, 0.02, 0.014, 5, 'bandpass', 1900, 0.09, out, true); }
+export function thump(big?: number) { if (big != null) room_(big); tone(78, 0.15, 0.22, 44); hit(95, 0.16, 0.6, 0.8, 'lowpass', 48, 0, out, true); hit(420, 0.1, 0.07, 0.7, 'bandpass', 180, 0.02, out, true); hit(2400, 0.02, 0.014, 5, 'bandpass', 1900, 0.09, out, true); }
 /** One footstep: true or 1 on carpet, false or 0 on tiles. */
 export function step(soft: boolean | number = true) { foot(+soft, true); }
 /** Cloth against cloth: somebody settles in a chair. */
