@@ -50,7 +50,7 @@ It carries a test signature. Google Play needs your own key, which must never be
 `tools/times/read.py` looks at each cinema's newest posts, finds the programme and reads it: posters with two different text readers that must agree, typed posts as they are. Then it checks opening hours, two films in one hall, dates against the day of the post, and every title. The newest post wins. Whatever is in doubt is not published: that day says "Times not posted yet", and the reason stands in the summary of the run. Nothing is ever guessed.
 
     python3 tools/times/test_read.py             # against what a person read off 29 real posts
-    python3 tools/times/read.py --out /tmp/t.json   # read now, without touching the app's file (needs tesseract, Pillow, numpy, see times.yml)
+    python3 tools/times/read.py --out /tmp/t.json   # read now, without touching the app's file (what it needs is in times.yml)
 
 A new film appears by itself with its posted title. To give it a trailer, a genre or an Amharic name, add it to `shared/films.json`; everybody has it within the hour. `?fixed` on a development address gives a made-up full programme, for trying screens.
 

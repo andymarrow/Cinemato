@@ -14,7 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ github.event.repository.default_branch }}', persist-credentials: false }
-      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-amh tesseract-ocr-script-ethi python3-pil python3-numpy
+      - run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-amh tesseract-ocr-script-ethi
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: The versions the reader was measured with
+        run: |
+          pip install -q --only-binary=:all: pillow==13.0.0 numpy==2.5.3
       - uses: actions/cache@v4
         with: { path: tools/times/.old, key: old-eng-4.1.0 }
       - name: The second reader's letters
@@ -24,7 +29,7 @@ jobs:
           echo 'daa0c97d651c19fba3b25e81317cd697e9908c8208090c94c3905381c23fc047  eng.traineddata' | sha256sum -c -
       - id: read
         run: |
-          /usr/bin/python3 tools/times/read.py
+          python3 tools/times/read.py
           git diff --quiet -- shared/times.json || echo changed=true >> "$GITHUB_OUTPUT"
       - if: steps.read.outputs.changed
         uses: actions/upload-artifact@v4
