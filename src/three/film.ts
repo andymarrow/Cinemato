@@ -21,7 +21,7 @@ export class Projector {
         void main(){ vec3 c = mix(texture2D(a, (v-.5)*ca.xy*(1.-.06*ca.z)+.5).rgb, texture2D(b, (v-.5)*cb.xy*(1.-.06*cb.z)+.5).rgb, k);
           if (lead >= 0.) { vec2 p = (v-.5)*vec2(2.39,1.); float r = length(p), n = floor(lead), f = fract(lead); vec3 g = vec3(.012,.011,.016);
             float an = atan(p.x, p.y)/6.28318; an = an < 0. ? an+1. : an; float w = fwidth(r)*1.2; float hand = smoothstep(w, 0., abs(r - .33) - .004) + smoothstep(w, 0., abs(r - .37) - .0022), cross = (smoothstep(w, 0., abs(p.x) - .0014) + smoothstep(w, 0., abs(p.y) - .0014))*step(.05, r);
-            vec3 col = mix(mix(g, mix(g, tint, .30), step(an, f)), mix(tint, vec3(1.), .35), min(1., cross*.35 + hand)*.9);
+            vec3 col = mix(mix(tint*.012, tint*.045, step(an, f)), tint*.8, min(1., cross*.3 + hand)*.9);
             float left = 3.-n; float dots = 0.; for (float i = 0.; i < 3.; i++) if (i < left) dots = max(dots, smoothstep(.03,.026,length(p-vec2((i-(left-1.)*.5)*.09,0.))));
             col = mix(col, vec3(.95,.90,.82), dots); c = mix(col, c, smoothstep(2.86,3.,lead)); }
           gl_FragColor = vec4(lead >= 0. && lead < 2.9 ? c : c*c*.55 + c*1.12, 1.); }`,

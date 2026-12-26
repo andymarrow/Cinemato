@@ -250,6 +250,8 @@ export class Stage {
 
   // ---- sitting down, arriving by a link, walking the way yourself ---------
   /** How high above your seat your eyes still are, in metres. */ sink = 0;
+  /** Already looking to one side, at whoever sits there. */ glance(yaw: number, pitch: number) { Object.assign(this.look, { yaw, ty: yaw, pitch, tp: pitch }); }
+  /** Where a chair is in the seated view, or nothing when you look away from it. */ spot(s: Seat, up = 0.78) { const p = v3(s.x, s.y + up, s.z - 0.12).add(this.hall!.group.position).project(this.eyes); return p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.2 ? null : { x: (p.x * 0.5 + 0.5) * this.W, y: (-p.y * 0.5 + 0.5) * this.H }; }
   /** Straight into a hall, with no city or street before it. */
   land(id: HallId) { this.where = 'cinema'; this.wide.near = 1; this.wide.far = 3000; this.signT = 0; this.overview(id); this.lidT = 1; this.intoHall(id); this.k = 1; const o = this.off; o.x = this.W / 2 - (this.free.x + this.free.w / 2); o.y = this.H / 2 - (this.free.y + this.free.h / 2); }
   /** Brings the hall closer around a seat, which stays under the finger. */

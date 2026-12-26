@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(Phone.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Android may kill the page's process when memory runs low. Start the page again instead of closing the app,
