@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { light as show } from './shaders';
+import { trafficAt, windowsAt } from '../lib/hour';
 
 /** The light outside, shared by everything under the open sky. Nothing else may write these.
  *  setHour(h) takes hours and parts of an hour (18.35 is 18:21, the hour the app opens at) and moves the sun, the sky, the haze,
@@ -7,7 +8,7 @@ import { light as show } from './shaders';
 const col = (r = 0, g = 0, b = 0) => ({ value: new THREE.Vector3(r, g, b) });
 export const sky = {
   uHour: { value: 18.35 }, /** Towards the sun, in the scene of the cinema that is open. */ uSun: { value: new THREE.Vector3(-0.9, 0.05, 0.3) }, /** 0 by day, 1 once the street lamps are on. */ uLamp: { value: 1 },
-  /** Share of windows with a light on. */ uLit: { value: 0.4 }, uSunC: col(), uTop: col(), uHor: col(), uGlow: col(), uCloudA: col(), uCloudB: col(), uExpo: { value: 1 }, uHaze: { value: 0.0009 }, uStar: { value: 0 },
+  /** Share of windows with a light on. */ uLit: { value: 0.4 }, /** Share of the cars that are out. */ uTraffic: { value: 1 }, uSunC: col(), uTop: col(), uHor: col(), uGlow: col(), uCloudA: col(), uCloudB: col(), uExpo: { value: 1 }, uHaze: { value: 0.0009 }, uStar: { value: 0 },
 };
 const listeners = new Set<() => void>(); export const onHour = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 // height of the sun in degrees, then: sun, top of the sky, horizon, glow above the sun, lit cloud, cloud in shade, exposure, haze, share of lit windows, stars
@@ -15,9 +16,9 @@ const MOOD: number[][] = [
   [-18, 0, 0, 0, .0035, .006, .017, .020, .017, .019, 0, 0, 0, .026, .021, .022, .010, .010, .014, 1.75, .0009, .34, 1],
   [-10, 0, 0, 0, .011, .020, .068, .046, .044, .072, .10, .040, .018, .062, .046, .060, .020, .021, .036, 1.62, .0009, .50, .6],
   [-6, 0, 0, 0, .032, .070, .215, .125, .130, .190, .42, .150, .050, .240, .125, .120, .058, .058, .100, 1.42, .0009, .52, .12],
-  [-3.6, 0, 0, 0, .070, .150, .400, .270, .275, .330, .98, .400, .120, .700, .330, .190, .110, .115, .185, 1.10, .0010, .40, 0],
-  [-1, .10, .04, .01, .150, .270, .600, .560, .500, .500, 1.55, .66, .20, 1.35, .70, .42, .225, .205, .300, .74, .0011, .34, 0],
-  [3, 3.4, 1.55, .52, .270, .470, .98, 1.15, .92, .74, 1.95, .98, .36, 2.5, 1.55, .92, .46, .42, .52, .46, .0011, .18, 0],
+  [-3.6, 0, 0, 0, .062, .165, .390, .232, .272, .345, .92, .420, .150, .700, .330, .190, .110, .115, .185, 1.10, .0010, .40, 0],
+  [-1, .10, .04, .01, .135, .290, .580, .480, .500, .540, 1.50, .72, .26, 1.35, .70, .42, .225, .205, .300, .74, .0011, .34, 0],
+  [3, 4.6, 2.2, .72, .270, .470, .98, 1.15, .92, .74, 1.95, .98, .36, 2.5, 1.55, .92, .46, .42, .52, .46, .0011, .18, 0],
   [10, 7.0, 4.5, 2.45, .400, .740, 1.55, 1.75, 1.62, 1.45, 1.6, 1.0, .52, 3.6, 2.9, 2.25, .86, .84, .96, .345, .0008, .08, 0],
   [30, 10.2, 8.7, 6.9, .520, 1.02, 2.10, 2.05, 2.30, 2.55, .7, .6, .45, 4.8, 4.6, 4.3, 1.75, 1.85, 2.05, .255, .0005, .03, 0],
   [57, 11.4, 10.3, 8.9, .480, 1.00, 2.15, 1.95, 2.35, 2.75, .4, .4, .35, 5.2, 5.1, 4.95, 2.05, 2.2, 2.45, .225, .0004, .02, 0]];
@@ -32,7 +33,7 @@ let bearing = 0; /** Which way the open cinema looks, as a compass bearing in ra
 export function faceTo(b: number) { bearing = b; setHour(sky.uHour.value); }
 export function setHour(h: number) {
   h = ((h % 24) + 24) % 24; sky.uHour.value = h; const e = sunAt(h).up / RAD; let i = 0; while (i < MOOD.length - 2 && e > MOOD[i + 1][0]) i++; const a = MOOD[i], b = MOOD[i + 1], f = Math.min(1, Math.max(0, (e - a[0]) / (b[0] - a[0]))), m = a.map((x, k) => x + (b[k] - x) * f);
-  sunIn(h, bearing, sky.uSun.value); [sky.uSunC, sky.uTop, sky.uHor, sky.uGlow, sky.uCloudA, sky.uCloudB].forEach((u, k) => u.value.fromArray(m, 1 + k * 3)); sky.uExpo.value = m[19]; sky.uHaze.value = m[20]; sky.uLit.value = m[21] * (h < 5 || h > 23.5 ? 0.35 : 1); sky.uStar.value = m[22]; sky.uLamp.value = Math.min(1, Math.max(0, (1.5 - e) / 3.5)); listeners.forEach((l) => l());
+  sunIn(h, bearing, sky.uSun.value); [sky.uSunC, sky.uTop, sky.uHor, sky.uGlow, sky.uCloudA, sky.uCloudB].forEach((u, k) => u.value.fromArray(m, 1 + k * 3)); sky.uExpo.value = m[19]; sky.uHaze.value = m[20]; sky.uLit.value = windowsAt(h); sky.uTraffic.value = trafficAt(h); sky.uStar.value = m[22]; sky.uLamp.value = Math.min(1, Math.max(0, (1.5 - e) / 3.5)); listeners.forEach((l) => l());
 }
 
 // ---- things every outdoor surface reads ------------------------------------
