@@ -6,14 +6,14 @@ import { SCREEN_RATIO, dims, type Hall } from '../lib/layout';
 export const DEVELOP = /* glsl */ `
   vec3 develop(vec3 c){ // AgX, the curve film-like renderers use: strong light turns pale instead of garish. After B. Wrensch, MIT
     c = mat3(.842479,.0423282,.0423757, .0784336,.878469,.0784336, .0792237,.0791661,.879143)*max(c, 0.); c = clamp((log2(max(c, 1e-5)) + 12.47393)/16.5, 0., 1.); vec3 x2 = c*c, x4 = x2*x2;
-    c = 15.5*x4*x2 - 40.14*x4*c + 31.96*x4 - 6.868*x2*c + .4298*x2 + .1191*c - .00232; c = pow(max(c, 0.), vec3(1.22)); float l = dot(c, vec3(.2126,.7152,.0722)); c = l + 1.12*(c - l);
+    c = 15.5*x4*x2 - 40.14*x4*c + 31.96*x4 - 6.868*x2*c + .4298*x2 + .1191*c - .00232; c = pow(max(c, 0.), vec3(1.22)); float l = dot(c, vec3(.2126,.7152,.0722)); c = l + 1.2*(c - l);
     return mat3(1.196879,-.0528969,-.0529716, -.0980209,1.151903,-.0980435, -.0990297,-.0989612,1.151074)*c; }
   vec4 expose(vec3 c, vec3 eye){ float k = eye.z*eye.z/dot(eye, eye); c = develop(c*mix(1., k*k, .55)); float g = hash(gl_FragCoord.xy + floor(mod(uTime, 7.)*12.)) - .5; return vec4(c + g*(.016 - .010*dot(c, vec3(.33))), 1.); }`;
 /** Light as it travels in a hall: how much the picture spills, what a polished thing mirrors, and house lamps that can go out row by row. */
 export const HALL = /* glsl */ `
   uniform vec2 uScreen; uniform vec3 uCentre; uniform vec4 uGrid; uniform vec4 uRoom; uniform float uHouse, uOn, uDusk, uTime;
   float lit(float z){ float e = 1.15 - 1.3*uDusk; return uHouse*(1. - smoothstep(e - .15, e, z/uRoom.y)); }
-  float power(float h){ return .07 + 2.7*h + 2.9*h*h; } // how bright the house is for each place of the dimmer: nearly dark, evening, well lit, cleaning time
+  float power(float h){ float q = h*h*h*h; return .15 + 3.*h + .7*h*h + 2.9*q*q; } // how bright the house is for each place of the dimmer: nearly dark, evening, well lit, cleaning time
   vec3 fill(vec3 c){ return c + vec3(.085,.082,.084)*(.25 + .75*clamp(dot(c, vec3(.33))*9., 0., 1.)); } // light that has been round the room many times
   vec3 picture(vec3 p, vec3 R, float rough){ if (R.z > -.02) return vec3(0.); float t = (.08 - p.z)/R.z, w = rough*t/uScreen.x*1.1; vec2 q = ((p + R*t).xy - uCentre.xy)/uScreen; vec2 b = vec2(w, w*2.39) + .004, e = 1. - smoothstep(vec2(.5) - b, vec2(.5) + b, abs(q));
     return textureLod(uFilm, clamp(q, vec2(-.47), vec2(.47)) + .5, log2(1. + w*900.)).rgb*e.x*e.y*uFilmGain*uOn; }
