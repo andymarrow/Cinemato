@@ -22,29 +22,34 @@ open(OUT + '/land.bin', 'wb').write(np.concatenate([(near - base).ravel(), (far 
 # ---- one sheet for the whole city, and a sharp one around every cinema
 hexc = lambda s: np.array([int(s[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32) ** 2.2
 C = [xz(c['at']) for c in json.load(open(ROOT + '/shared/cinemas.json'))]; IDS = [c['id'] for c in json.load(open(ROOT + '/shared/cinemas.json'))]; NEAR = 760.
+ROOF = [hexc(c) for c in ('#9b9d9e', '#8b8d8f', '#a9a9a6', '#b9b6ae', '#7d6a5c', '#8a5f47', '#6e4a3a', '#8f4a37', '#5f7383', '#4f6f63', '#c6c3bb', '#77736c')]
 class Sheet:
-    def __init__(s, cx, cz, hx, hz, w): s.o = np.array([cx - hx, cz - hz]); s.k = w / (2 * hx); s.W = w; s.H = round(w * hz / hx); s.box = (cx - hx, cx + hx, cz - hz, cz + hz); z = lambda: np.zeros((s.H, s.W), np.uint8); s.foot, s.lit, s.road, s.green, s.water, s.rail, s.lamp = [z() for _ in range(7)]; s.rng = np.random.default_rng(int(abs(cx)) + 4)
+    """Plain daylight colours in three channels and the light of the lamps in the fourth, so that the app can show it at any hour."""
+    def __init__(s, cx, cz, hx, hz, w): s.o = np.array([cx - hx, cz - hz]); s.k = w / (2 * hx); s.W = w; s.H = round(w * hz / hx); s.box = (cx - hx, cx + hx, cz - hz, cz + hz); z = lambda: np.zeros((s.H, s.W), np.uint8); s.foot, s.lit, s.road, s.small, s.green, s.water, s.rail, s.lamp, s.shade, s.tree, s.line_ = [z() for _ in range(11)]; s.roof = np.zeros((s.H, s.W, 3), np.uint8); s.rng = np.random.default_rng(int(abs(cx)) + 4)
     def px(s, P): return ((np.asarray(P, np.float64) - s.o) * s.k * 16).round().astype(np.int32)
     def sees(s, P): a, b = P.min(0), P.max(0); return b[0] > s.box[0] and a[0] < s.box[1] and b[1] > s.box[2] and a[1] < s.box[3]
     def building(s, P, c):
-        cv2.fillPoly(s.foot, [s.px(P)], int(s.rng.integers(90, 255)), cv2.LINE_AA, 4)
-        if s.rng.random() < .3: cv2.circle(s.lit, tuple(int(v) for v in s.px(c)), max(10, int(s.k * 1.6 * 16)), int(s.rng.integers(90, 255)), -1, cv2.LINE_AA, 4)
+        q = s.px(P); r = s.rng; big = cv2.contourArea(P) > 260; k = r.choice(12, p=[.20, .16, .12, .10, .09, .09, .06, .04, .03, .02, .06, .03] if not big else [.10, .08, .16, .20, .02, .02, .01, .03, .06, .02, .22, .08]); col = np.clip(ROOF[k] * r.uniform(.7, 1.15), 0, 1) ** (1 / 2.2) * 255
+        cv2.fillPoly(s.shade, [q + np.int32(np.array([2.2, -1.6]) * s.k * 16)], 255, cv2.LINE_AA, 4); cv2.fillPoly(s.roof, [q], col.tolist(), cv2.LINE_AA, 4); cv2.fillPoly(s.foot, [q], 255, cv2.LINE_AA, 4)
+        if r.random() < .3: cv2.circle(s.lit, tuple(int(v) for v in s.px(c)), max(10, int(s.k * 1.6 * 16)), int(r.integers(60, 200)), -1, cv2.LINE_AA, 4)
+        if r.random() < (.55 if s.k > .5 else .45): a = r.uniform(0, 6.28); d = math.sqrt(max(cv2.contourArea(P), 9)) * .62 + r.uniform(1, 5); cv2.circle(s.tree, tuple(int(v) for v in s.px(c + np.array([math.cos(a), math.sin(a)], np.float32) * d)), int(s.k * r.uniform(1.6, 4.2) * 16), int(r.integers(120, 255)), -1, cv2.LINE_AA, 4)
     def line(s, L, P, w, v): cv2.polylines(L, [s.px(P)], False, int(v), max(1, round(w * s.k)), cv2.LINE_AA, 4)
     def street(s, P, w, k):
-        t = np.zeros_like(s.road) if s.k > .5 else None
-        if t is None: cv2.polylines(s.road, [s.px(P)], False, int(255 * k), max(2, round(w * s.k)), cv2.LINE_AA, 4); return
-        s.line(t, P, w, 255); s.road = np.maximum(s.road, t); d = np.r_[0, np.hypot(*np.diff(P, axis=0).T).cumsum()]
-        for q in np.arange(8, d[-1], 26.):
+        s.line(s.road if k > .35 else s.small, P, w, 255); d = np.r_[0, np.hypot(*np.diff(P, axis=0).T).cumsum()]
+        if k > .6 and s.k > .5: s.line(s.line_, P, .6, 255)
+        if k < .35 and s.k < .5: return
+        for q in np.arange(8, d[-1], 26. if s.k > .5 else 34.):
             i = min(np.searchsorted(d, q) - 1, len(P) - 2); u = (q - d[i]) / max(d[i + 1] - d[i], .01); a, b = P[i], P[i + 1]; n = np.array([-(b - a)[1], (b - a)[0]]) / max(np.hypot(*(b - a)), .01)
-            for e in ((-1, 1) if k > .6 else (1,)): cv2.circle(s.lamp, tuple(int(v) for v in s.px(a + (b - a) * u + n * e * w * .42)), int(s.k * 1.3 * 16), 255, -1, cv2.LINE_AA, 4)
+            for e in ((-1, 1) if k > .6 else (1,)): cv2.circle(s.lamp, tuple(int(v) for v in s.px(a + (b - a) * u + n * e * w * .42)), max(8, int(s.k * 1.3 * 16)), 255 if k > .35 else 120, -1, cv2.LINE_AA, 4)
     def paint(s, path, q):
-        f = s.foot.astype(np.float32) / 255; near = s.k > .5; m = s.k / .2156; B = lambda a, r: cv2.GaussianBlur(a.astype(np.float32) / 255, (0, 0), r)[..., None]
-        dens = B(((s.foot > 0) * 255).astype(np.uint8), 14 * m ** .5); G = B(s.green, 1.2); n = cv2.resize(s.rng.random((s.H // 9, s.W // 9)).astype(np.float32), (s.W, s.H), interpolation=cv2.INTER_CUBIC)[..., None]; n2 = s.rng.random((s.H, s.W, 1)).astype(np.float32)
-        img = hexc('#2c2746') * (1 - dens) + hexc('#3a3052') * dens; img = img * (.74 + .34 * n + .18 * n2); img = img * (1 - G * .8) + hexc('#1f3a34') * (.8 + .4 * n2) * G * .8; img += f[..., None] * hexc('#7d6a92') * .5; w = B(s.water, .8); img = img * (1 - w) + hexc('#3c5a8c') * w; r = B(s.road, .8)
-        if near: pool = B(s.lamp, 5.5 * s.k) * 9 + B(s.lamp, 1.2 * s.k) * 1.6; img = img * (1 - r) + hexc('#3b3547') * r; img += np.minimum(pool, 1.3) * hexc('#ff9d50') * (.24 + .5 * r) + B(s.lamp, .7) * hexc('#ffe2b4')
-        else: img += B(s.road, 5) * hexc('#ff9a4a') * .42 + r * hexc('#ffb873') * .62
-        img += B(s.lit, .8) * hexc('#ffcf90') * .8 + B(s.rail, .7) * hexc('#9fd0ff') * .4; Image.fromarray((np.clip(img, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(path, quality=q, method=6)
-SH = [Sheet(0, 0, HX, HZ, 4096)] + [Sheet(x, z, NEAR, NEAR, 1024) for x, z in C]
+        near = s.k > .5; B = lambda a, r: cv2.GaussianBlur(a.astype(np.float32) / 255, (0, 0), r)[..., None]; N = lambda c, m=cv2.INTER_CUBIC: cv2.resize(s.rng.random((s.H // c, s.W // c)).astype(np.float32), (s.W, s.H), interpolation=m)[..., None]
+        dens = np.clip(B(s.foot, 26 * s.k / .2156 * .5) * 2.6, 0, 1); n = N(64) * .5 + N(17) * .3 + N(5) * .2; f = s.rng.random((s.H, s.W, 1)).astype(np.float32) * (.10 if near else .06)
+        img = hexc('#8a8455') * (1 - n) + hexc('#6d7142') * n; img = img + (hexc('#94806a') - img) * np.clip((N(140) - .45) * 4, 0, 1) * .8; img = img * (1 - dens) + (hexc('#9a7c62') * (.55 + .5 * n) + hexc('#7d6f63') * .35) * dens; img *= .86 + .2 * N(9) + f
+        G = B(s.green, .8); img = img * (1 - G * .85) + (hexc('#4f6335') * (.6 + .8 * n)) * G * .85; g2 = np.clip((N(4) - .55) * 5, 0, 1) * G; img = img * (1 - g2 * .7) + hexc('#2c3d20') * g2 * .7; w = B(s.water, .8); img = img * (1 - w) + hexc('#4b5236') * w
+        r = B(s.small, .6); img = img * (1 - r * .8) + hexc('#8e8073') * r * .8; r = B(s.road, .6); img = img * (1 - r) + hexc('#5b5a5a') * (.9 + .2 * n) * r; r = B(s.line_, .5); img = img * (1 - r * .5) + hexc('#b9b7ae') * r * .5; r = B(s.rail, .6); img = img * (1 - r) + hexc('#847c74') * r
+        img *= 1 - .42 * B(s.shade, .7) * (1 - s.foot[..., None] / 255.); t = B(s.tree, .5); img = img * (1 - t) + hexc('#3f4d28') * (.5 + .9 * n) * t; r = s.foot[..., None] / 255.; img = img * (1 - r) + (s.roof.astype(np.float32) / 255) ** 2.2 * (.92 + f) * r
+        L = np.minimum(B(s.lamp, 5.5 * s.k) * 9 + B(s.lamp, 1.2 * s.k) * 1.2, 1.) if near else np.minimum(B(s.lamp, 2.2) * 2.6 + B(s.lamp, .7) * .9, 1.); L = np.minimum(L + B(s.lit, .8) * .5, 1.); a = 255 - 205 * np.sqrt(L); Image.fromarray(np.dstack([(np.clip(img, 0, 1) ** (1 / 2.2) * 255), a]).astype(np.uint8)).resize((s.W if near else 3072, s.H if near else round(3072 * s.H / s.W)), Image.LANCZOS).save(path, quality=q if near else 45, method=6, alpha_quality=40)
+SH = [Sheet(0, 0, HX, HZ, 4096)] + [Sheet(x, z, NEAR, NEAR, 1536) for x, z in C]
 O = [e for e in json.load(open(D + '/osm.json'))['elements'] if e.get('geometry')]; segs = []
 for e in O:
     t = e['tags']; P = np.array([xz((q['lon'], q['lat'])) for q in e['geometry']], np.float32); hw = t.get('highway', '').replace('_link', '')
@@ -74,5 +79,5 @@ for f in sorted(glob.glob(D + '/b*.seq')):
             (cx, cz), (w, e), an = cv2.minAreaRect(P); w, e = max(w, 5), max(e, 5); fill = math.sqrt(min(1, a / (w * e))); B.append((a * h / (260 + d) ** .95, cx, cz, w * fill, e * fill, h, math.radians(an)))
 B.sort(reverse=True); B = np.array(B[:28000]); print('buildings', n, 'boxes', len(B), 'smallest', B[-1])
 open(OUT + '/blocks.bin', 'wb').write(np.column_stack([B[:, 1], B[:, 2], B[:, 3] * 10, B[:, 4] * 10, B[:, 5] * 10, B[:, 6] * 1000]).round().clip(-32767, 32767).astype('<i2').tobytes())
-SH[0].paint(OUT + '/ground.webp', 66); [s.paint(f'{OUT}/{i}.webp', 72) for s, i in zip(SH[1:], IDS)]
+SH[0].paint(OUT + '/ground.webp', 42); [s.paint(f'{OUT}/{i}.webp', 58) for s, i in zip(SH[1:], IDS)]
 print({x: os.path.getsize(f'{OUT}/{x}') // 1024 for x in os.listdir(OUT)})

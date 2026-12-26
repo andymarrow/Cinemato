@@ -4,9 +4,12 @@ import { cinemaOf, hallOf, seatsOf } from './layout.ts';
 import { beside, fit, mostTogether } from './party.ts';
 import { calendar, inWords, mapLink, sorted, tonight } from './tonight.ts';
 import { home, landing, linkTo, readLink } from './link.ts';
-import { findShow, showsOn, type Show } from './programme.ts';
+import { findShow, showsOn, type Show, use } from './programme.ts';
+import { fixed } from './fixed.ts';
 import type { Booking } from './booking.ts';
 import { otherClock } from './time.ts';
+
+use(fixed('2026-12-20'));
 
 const at = (s: string) => Date.parse(s + '+03:00'); const NOW = at('2026-12-26T10:00:00');
 const show = (id: string) => showsOn(id.slice(0, 10), hallOf(id.split('_')[2]).cinema).find((s) => s.id === id) as Show;

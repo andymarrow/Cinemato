@@ -1,0 +1,625 @@
+{
+ "read": "2026-12-26T14:30:00Z",
+ "cinemas": {
+  "century": {
+   "channel": "century_cinema",
+   "days": {
+    "2026-12-26": {
+     "post": 2393,
+     "at": "2026-12-25T18:42:28Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "C3",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "13:45",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C3",
+       "time": "16:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C3",
+       "time": "19:00",
+       "format": "2D"
+      }
+     ]
+    },
+    "2026-12-27": {
+     "post": 2393,
+     "at": "2026-12-25T18:42:28Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "C3",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "13:45",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C3",
+       "time": "16:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C3",
+       "time": "19:00",
+       "format": "2D"
+      }
+     ]
+    }
+   }
+  },
+  "gast": {
+   "channel": "gastcinema",
+   "days": {
+    "2026-12-26": {
+     "post": 4994,
+     "at": "2026-12-25T18:40:51Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "V3",
+       "time": "11:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "G1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "G2",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "V4",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V2",
+       "time": "13:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "G1",
+       "time": "14:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V3",
+       "time": "14:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "V4",
+       "time": "14:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "G2",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "V2",
+       "time": "15:30",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "G1",
+       "time": "16:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V4",
+       "time": "16:30",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V3",
+       "time": "17:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "V2",
+       "time": "17:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "G2",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "G1",
+       "time": "18:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V4",
+       "time": "19:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "V2",
+       "time": "19:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V3",
+       "time": "20:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "G2",
+       "time": "21:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "V2",
+       "time": "21:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V4",
+       "time": "21:30",
+       "format": "2D"
+      }
+     ]
+    },
+    "2026-12-27": {
+     "post": 4994,
+     "at": "2026-12-25T18:40:51Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "V3",
+       "time": "11:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "G1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "G2",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "V4",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V2",
+       "time": "13:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "G1",
+       "time": "14:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V3",
+       "time": "14:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "V4",
+       "time": "14:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "G2",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "V2",
+       "time": "15:30",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "G1",
+       "time": "16:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V4",
+       "time": "16:30",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V3",
+       "time": "17:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "V2",
+       "time": "17:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "G2",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "G1",
+       "time": "18:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V4",
+       "time": "19:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "V2",
+       "time": "19:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V3",
+       "time": "20:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "G2",
+       "time": "21:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "V2",
+       "time": "21:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "V4",
+       "time": "21:30",
+       "format": "2D"
+      }
+     ]
+    }
+   }
+  },
+  "garad": {
+   "channel": "garadmulticinema",
+   "days": {
+    "2026-12-26": {
+     "post": 533,
+     "at": "2026-12-24T14:00:12Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "10:45",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "11:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "13:30",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "14:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "16:45",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "17:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "19:30",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "20:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "22:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "22:30",
+       "format": "2D"
+      }
+     ]
+    },
+    "2026-12-27": {
+     "post": 534,
+     "at": "2026-12-26T13:38:00Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "11:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "14:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "17:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "20:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "21:00",
+       "format": "2D"
+      }
+     ]
+    }
+   }
+  },
+  "alem": {
+   "channel": "alem_cinema",
+   "days": {
+    "2026-12-26": {
+     "post": 2390,
+     "at": "2026-12-25T17:16:53Z",
+     "split": true,
+     "shows": [
+      {
+       "film": "mayaye",
+       "hall": "A1",
+       "time": "13:00"
+      },
+      {
+       "film": "kifle",
+       "hall": "A2",
+       "time": "14:00"
+      },
+      {
+       "film": "mayaye",
+       "hall": "A1",
+       "time": "15:00"
+      },
+      {
+       "film": "kifle",
+       "hall": "A2",
+       "time": "16:10"
+      },
+      {
+       "film": "kifle",
+       "hall": "A1",
+       "time": "17:10"
+      },
+      {
+       "film": "kifle",
+       "hall": "A2",
+       "time": "18:20"
+      },
+      {
+       "film": "kifle",
+       "hall": "A1",
+       "time": "19:10"
+      },
+      {
+       "film": "kifle",
+       "hall": "A2",
+       "time": "20:20"
+      }
+     ]
+    },
+    "2026-12-27": {
+     "post": 2390,
+     "at": "2026-12-25T17:16:53Z",
+     "split": true,
+     "shows": [
+      {
+       "film": "mayaye",
+       "hall": "A1",
+       "time": "13:00"
+      },
+      {
+       "film": "kifle",
+       "hall": "A2",
+       "time": "14:00"
+      },
+      {
+       "film": "mayaye",
+       "hall": "A1",
+       "time": "15:00"
+      },
+      {
+       "film": "kifle",
+       "hall": "A2",
+       "time": "16:10"
+      },
+      {
+       "film": "kifle",
+       "hall": "A1",
+       "time": "17:10"
+      },
+      {
+       "film": "gushin",
+       "hall": "A2",
+       "time": "18:20"
+      },
+      {
+       "film": "kifle",
+       "hall": "A1",
+       "time": "19:10"
+      },
+      {
+       "film": "kifle",
+       "hall": "A2",
+       "time": "20:20"
+      }
+     ]
+    }
+   }
+  },
+  "addis": {
+   "channel": "Cinema_Ethiopia",
+   "days": {}
+  },
+  "ambassador": {
+   "channel": "Cinema_Ethiopia",
+   "days": {}
+  },
+  "ethiopia": {
+   "channel": "Cinema_Ethiopia",
+   "days": {}
+  }
+ },
+ "titles": {},
+ "soon": []
+}

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { light } from './shaders';
 import { FILMS } from '../lib/programme';
 import { thrifty } from '../lib/again';
+import { lang } from '../lib/i18n';
 
 /** One moment of a trailer, and how much of the file's height is picture. */ type Frame = { t: THREE.Texture; tall: number };
 
@@ -34,14 +35,20 @@ export class Projector {
   }
   private next(t: THREE.Texture, keep: [number, number]) { const u = this.m.uniforms; u.a.value = u.b.value; u.ca.value.copy(u.cb.value); u.b.value = t; u.cb.value.set(keep[0], keep[1], 0); this.blend = 0; this.hold = 0; }
   private put(id: string, f: Frame) { const [w, h] = FILMS.find((x) => x.id === id)?.keep ?? [1, 0.742]; this.up = id; this.next(f.t, [w, h * f.tall]); }
-  private own(id: string) { this.up = id; this.next(this.stills[id] ?? this.blank, [1, 1]); }
+  private own(id: string) { this.up = id; this.next(this.stills[id] ?? this.card(id), [1, 1]); }
+  private titled?: { id: string; t: THREE.Texture };
+  /** A film nobody made a trailer for gets a title card of ours: its name under a line of light. */
+  private card(id: string) {
+    if (this.titled?.id === id + lang) return this.titled.t; const f = FILMS.find((x) => x.id === id); if (!f) return this.blank; const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = 1024; c.height = 428; x.fillStyle = '#' + new THREE.Color(f.tint).lerp(new THREE.Color('#17141f'), 0.5).getHexString(); x.fillRect(0, 0, 1024, 428); x.fillStyle = '#ffd08a'; x.fillRect(72, 70, 220, 7); x.fillStyle = '#f6f3ee';
+    const l = lang === 'am' && f.am ? [f.am] : f.lines; let s = 104; const font = () => { x.font = `700 ${s}px 'Archivo Variable', 'Noto Sans Ethiopic Variable', sans-serif`; }; font(); while (s > 40 && Math.max(...l.map((y) => x.measureText(y).width)) > 880) { s -= 6; font(); } l.forEach((y, i) => x.fillText(y, 70, 358 - (l.length - 1 - i) * s * 1.04)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; this.titled?.t.dispose(); this.titled = { id: id + lang, t }; return t;
+  }
   /** The wide picture, or an older square one with black bars above and below. */
   private async moment(yt: string, n: number): Promise<Frame | null> {
     for (const [size, tall] of (thrifty() ? [['sd', 0.75], ['hq', 0.75]] : [['maxres', 1], ['sd', 0.75], ['hq', 0.75]]) as [string, number][]) { const r = await fetch(`https://i.ytimg.com/vi/${yt}/${size}${n}.jpg`); if (r.ok) return { t: await this.open(r.blob()), tall }; } return null;
   }
   /** Three moments of the trailer, as YouTube publishes them. Tried again later if the phone was offline. */
   private async fetchFrames(id: string) {
-    const last = this.tried.get(id) ?? -1e9; if (this.frames.has(id) || performance.now() - last < 20000) return; this.tried.set(id, performance.now()); const yt = FILMS.find((f) => f.id === id)!.trailer;
+    const last = this.tried.get(id) ?? -1e9; if (this.frames.has(id) || performance.now() - last < 20000) return; this.tried.set(id, performance.now()); const yt = FILMS.find((f) => f.id === id)?.trailer; if (!yt) return;
     const got = (await Promise.all([1, 2, 3].map((n) => this.moment(yt, n).catch(() => null)))).flatMap((f) => (f ? [f] : [])); if (got.length) { this.frames.set(id, got); if (this.now === id) { this.turn = 0; this.put(id, got[0]); } if (performance.now() - this.ran > 500) { this.blend = 1; this.tidy(); } }
   }
   /** Never the wrong film for long: without an answer from YouTube our own picture goes up, and the real one follows when it comes. */
@@ -52,7 +59,7 @@ export class Projector {
   /** Only this film and the last one stay unpacked. */
   private tidy() { if (this.up !== this.now) return; for (const [id, f] of this.frames) if (id !== this.now && id !== this.before) { const u = this.m.uniforms; u.a.value = u.b.value; u.ca.value.copy(u.cb.value); this.frames.delete(id); this.tried.delete(id); f.forEach((x) => x.t.dispose()); } }
   /** For pictures people send each other: our own drawing stands in for the studio's while `take` runs. */
-  original(r: THREE.WebGLRenderer, take: () => void) { const u = this.m.uniforms, was = [u.a.value, u.b.value, u.k.value, u.lead.value, u.ca.value.clone(), u.cb.value.clone()]; const draw = () => { r.setRenderTarget(this.target); r.render(this.scene, this.cam); r.setRenderTarget(null); }; u.a.value = u.b.value = this.stills[this.now] ?? this.blank; u.k.value = 1; u.lead.value = -1; u.ca.value.set(1, 1, 0); u.cb.value.set(1, 1, 0); draw(); try { take(); } finally { [u.a.value, u.b.value, u.k.value, u.lead.value, u.ca.value, u.cb.value] = was; draw(); } }
+  original(r: THREE.WebGLRenderer, take: () => void) { const u = this.m.uniforms, was = [u.a.value, u.b.value, u.k.value, u.lead.value, u.ca.value.clone(), u.cb.value.clone()]; const draw = () => { r.setRenderTarget(this.target); r.render(this.scene, this.cam); r.setRenderTarget(null); }; u.a.value = u.b.value = this.stills[this.now] ?? this.card(this.now); u.k.value = 1; u.lead.value = -1; u.ca.value.set(1, 1, 0); u.cb.value.set(1, 1, 0); draw(); try { take(); } finally { [u.a.value, u.b.value, u.k.value, u.lead.value, u.ca.value, u.cb.value] = was; draw(); } }
   /** Every cinema counts down in its own colour. */ dress(tint: string) { this.m.uniforms.tint.value.set(tint).lerp(new THREE.Color('#f2ead8'), 0.35); }
   countdown() { this.leader = 0; this.lastTick = -1; this.hold = 0; }
   skip() { this.leader = -1; }

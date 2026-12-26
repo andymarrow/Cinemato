@@ -124,6 +124,19 @@ def bake(o, size, samples, name):
     bpy.data.images.remove(img)
     return a
 
+def two(o, size, samples, name):
+    """Light in two parts, so that any hour can be mixed from them: how much open sky a place sees (grey), and what the lamps give (colour)."""
+    if '--geo' in sys.argv: return
+    import cv2
+    w = bpy.context.scene.world; w.use_nodes = True; w.node_tree.nodes.clear(); u = w.node_tree.nodes.new('ShaderNodeOutputWorld'); g = w.node_tree.nodes.new('ShaderNodeBackground'); g.inputs[0].default_value = (1, 1, 1, 1); w.node_tree.links.new(g.outputs[0], u.inputs[0])
+    lamps = [(m.node_tree.nodes['EMIT'], m.node_tree.nodes['EMIT'].inputs[1].default_value) for m in bpy.data.materials if m.node_tree and m.node_tree.nodes.get('EMIT')]
+    for e, v in lamps: e.inputs[1].default_value = 0
+    g.inputs[1].default_value = 1; a = bake(o, size, samples, name + '_s'); g.inputs[1].default_value = 0
+    for e, v in lamps: e.inputs[1].default_value = v
+    b = bake(o, size // 2, samples * 2, name + '_l'); a, b = oidn(np.nan_to_num(a)), oidn(np.nan_to_num(b)); print(name, 'sky %.2f %.2f %.2f lamps %.2f %.2f %.2f' % (*np.percentile(a.max(2), (5, 50, 99)), *np.percentile(b.max(2), (50, 95, 99.5))), flush=True)
+    Q = lambda x, s: (np.sqrt(np.clip(x / s, 0, 1)) * 255 + .5 + (np.random.rand(*x.shape) - .5) * .8).clip(0, 255).astype(np.uint8)
+    cv2.imwrite(f'{OUT}/{name}_s.webp', Q(a.mean(2), 1.25), [cv2.IMWRITE_WEBP_QUALITY, 80]); cv2.imwrite(f'{OUT}/{name}_l.webp', Q(b, 16.)[:, :, ::-1], [cv2.IMWRITE_WEBP_QUALITY, 86])
+
 def oidn(a):
     """Intel Open Image Denoise from the copy bundled with Blender."""
     import ctypes as C, glob

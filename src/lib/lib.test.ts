@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CINEMAS, HALLS, hallOf, pickBlock, seatsOf, viewFrom } from './layout.ts';
 import { timeLabel, toEthiopian, dateLabel } from './time.ts';
-import { showsOn, openDays, findShow, FILMS } from './programme.ts';
+import { showsOn, openDays, findShow, FILMS, use } from './programme.ts';
+import { fixed } from './fixed.ts';
 import { sampleAudience } from './audience.ts';
 import { cleanPhone } from './booking.ts';
+
+use(fixed('2026-12-20'));
 
 test('halls hold what each cinema says it holds, and every seat has its own name', () => {
   assert.deepEqual(CINEMAS.map((c) => c.halls.reduce((n, h) => n + seatsOf(h).length, 0)), [750, 482, 480, 700, 1480, 1404, 1012]); assert.equal(new Set(HALLS.map((h) => h.id)).size, HALLS.length); assert.ok(HALLS.every((h) => h.rows <= 26 && /^[A-Z]\d$/.test(h.id)));

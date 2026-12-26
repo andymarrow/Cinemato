@@ -56,4 +56,4 @@ It carries a test signature. Google Play needs your own key, which must never be
 ## Credits
 
 Map data © OpenStreetMap contributors, and Overture Maps with Google and Microsoft building outlines, under the Open Database License.
-Surfaces from Poly Haven (indoors: rough linen, hessian 380, poly wool herringbone, polar fleece, leather white) and people from MakeHuman, both CC0. Posters and snack boards are drawn in `blender/lobby.py`. Film response after AgX by B. Wrensch, MIT. Type: Archivo and Noto Sans Ethiopic, SIL Open Font License.
+Surfaces from Poly Haven (indoors: rough linen, hessian 380, poly wool herringbone, polar fleece, leather white) and people from MakeHuman, both CC0. Posters and snack boards are drawn in `blender/lobby.py`. Film response after AgX by B. Wrensch, MIT. Outside: painted_plaster_wall, concrete_wall_008, asphalt_02, concrete_pavement_02, concrete_pavers, marble_01, dirt_floor, worn_corrugated_iron and oak_veneer_01 from Poly Haven. Shop names, sellers and what stands on the pavements are invented; roads and houses come from the map. Type: Archivo and Noto Sans Ethiopic, SIL Open Font License.
