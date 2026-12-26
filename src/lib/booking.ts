@@ -1,7 +1,7 @@
 import { sampleAudience } from './audience.ts';
 import { findShow, isOpen, type Show } from './programme.ts';
 
-export interface Booking { code: string; show: Show; seats: string[]; name: string; phone: string; total: number; at: number; view?: string; preview: boolean }
+export interface Booking { code: string; show: Show; seats: string[]; name: string; phone: string; total: number; at: number; view?: string; preview: boolean; /** An evening worth keeping. */ star?: boolean; /** Its stub has been torn off. */ torn?: boolean }
 export class SeatsTaken extends Error { seats: string[]; constructor(seats: string[]) { super('taken'); this.seats = seats; } }
 export class Offline extends Error {}
 
@@ -21,7 +21,9 @@ export function cleanPhone(p: string): string | null {
 const KEY = 'century.tickets';
 export const saved = (): Booking[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } };
 export function keep(b: Booking) {
-  const all = [b, ...saved().filter((x) => x.code !== b.code)].slice(0, 20);
+  store([b, ...saved().filter((x) => x.code !== b.code)].slice(0, 120));
+}
+export function store(all: Booking[]) {
   try { localStorage.setItem(KEY, JSON.stringify(all)); }
   catch { localStorage.setItem(KEY, JSON.stringify(all.map((x) => ({ ...x, view: undefined })))); } // storage full: drop the pictures, never the tickets
 }
@@ -67,5 +69,7 @@ class RemoteDesk implements Desk {
 }
 
 const base = (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL;
+/** Whether a real booking desk answers. Without one, everything is a preview and says so. */
+export const live = !!base;
 export const desk: Desk = base ? new RemoteDesk(base.replace(/\/$/, '')) : new LocalDesk();
 export { isOpen };

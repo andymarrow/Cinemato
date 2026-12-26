@@ -226,12 +226,12 @@ export class Stage {
     const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthTest: false, uniforms: { k: { value: 0 }, L: { value: L } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float k, L; varying vec2 v; void main(){ float d = v.x*L; float ahead = step(k, v.x); if (ahead > .5 && fract(d/1.1) > .52) discard; gl_FragColor = vec4(mix(vec3(.93,.21,.12), vec3(1.), ahead), ahead > .5 ? .8 : 1.); }' });
     const line = new THREE.Mesh(g, m); line.renderOrder = 20; line.frustumCulled = false;
     const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.1, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true })); dot.renderOrder = 21; const core = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.93, 0.21, 0.12), depthTest: false, transparent: true })); core.renderOrder = 22; dot.add(core);
-    this.route = new THREE.Group(); this.route.add(line, dot); this.route.traverse((x) => x.layers.set(OUT)); this.scene.add(this.route); this.routeT = 0; this.route.userData = { path, m, dot, L };
+    this.route = new THREE.Group(); this.route.add(line, dot); this.route.traverse((x) => x.layers.set(OUT)); this.scene.add(this.route); this.routeT = 0; this.held = null; const door = pts[pts.length - 3], row = pts[pts.length - 2], near = (q: THREE.Vector3) => p.reduce((b, x, i) => (x.distanceToSquared(q) < p[b].distanceToSquared(q) ? i : b), 0) / n, at = near(door), to = near(row); this.route.userData = { path, m, dot, L, marks: [at, at + (to - at) * 0.2, to, 0.995] };
     this.window.show = false; this.lidTo = 1; this.halls.forEach((h) => { h.group.visible = true; h.houseTo = h.hall === hall ? 0.95 : 0.25; });
     return this.fly(() => { // follow the walker from above
-      const q = path.getPointAt(this.walk()); const dist = this.fit(15, 15, 32); return { p: q.clone().add(v3(dist * 0.1, dist * 0.8, dist * 0.6)), t: q, fov: 32 }; }, 1.8);
+      const q = path.getPointAt(this.walk()); const dist = this.fit(15, 15, 32); return { p: q.clone().add(v3(dist * 0.1, dist * 0.8, dist * 0.6)), t: q, fov: 32 }; }, 1.8, 0, OPEN);
   }
-  private walk() { return ease(THREE.MathUtils.clamp((this.routeT - 0.9) / Math.max(4, (this.route?.userData.L ?? 1) / 6), 0, 1)); }
+  private walk() { return this.held ?? ease(THREE.MathUtils.clamp((this.routeT - 0.9) / Math.max(5, (this.route?.userData.L ?? 1) / 5), 0, 1)); }
   clearRoute() { if (this.route) { this.scene.remove(this.route); this.route = undefined; } }
 
   /** A photograph of what you will see, for the ticket. */
@@ -246,6 +246,28 @@ export class Stage {
     const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); const c = this.eyes.clone(); c.layers.mask = this.eyes.layers.mask; c.position.copy(this.eyeTo); c.fov = 47; c.aspect = w / h; c.updateProjectionMatrix(); c.lookAt(this.aimTo);
     const r = this.renderer; this.hall!.dim(0.32); this.hall!.focus(this.eyeTo.clone().sub(this.hall!.group.position)); r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(this.scene, c); const b = new Uint8Array(w * h * 4); r.readRenderTargetPixels(rt, 0, 0, w, h, b); r.setRenderTarget(null); rt.dispose();
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d')!; const im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0); return cv.toDataURL('image/jpeg', 0.82);
+  }
+
+  // ---- sitting down, arriving by a link, walking the way yourself ---------
+  /** How high above your seat your eyes still are, in metres. */ sink = 0;
+  /** Straight into a hall, with no city or street before it. */
+  land(id: HallId) { this.where = 'cinema'; this.wide.near = 1; this.wide.far = 3000; this.signT = 0; this.overview(id); this.lidT = 1; this.intoHall(id); this.k = 1; const o = this.off; o.x = this.W / 2 - (this.free.x + this.free.w / 2); o.y = this.H / 2 - (this.free.y + this.free.h / 2); }
+  /** Brings the hall closer around a seat, which stays under the finger. */
+  closer(s: Seat, k: number) { const z = this.zoom, w = s.z - dims(this.hall!.hall).length / 2; z.tx = s.x - ((s.x - z.tx) * z.tk) / k; z.tz = w - ((w - z.tz) * z.tk) / k; z.tk = k; }
+  farther() { Object.assign(this.zoom, { tk: 1, tx: 0, tz: 0 }); }
+  private held: number | null = null;
+  /** How far along the way the dot is, 0 to 1, and where along it each step begins. */ get along() { return this.route ? this.walk() : 0; } get marks(): number[] { return this.route?.userData.marks ?? []; } get metres(): number { return this.route?.userData.L ?? 0; }
+  /** Your thumb moves the dot. */ stroll(k: number) { this.held = THREE.MathUtils.clamp(k, 0, 1); }
+  /** From above down into the chair at the end of the way. */
+  async swoop(id: HallId, seat: Seat) {
+    this.hall = this.halls.get(id)!; this.watch(seat, true); this.centreView(); this.sink = 0; if (this.route) this.route.visible = false; const c = this.clear, w = this.W / this.H, wide = THREE.MathUtils.lerp(56, 76, THREE.MathUtils.smoothstep(w, 0.5, 1.5)); this.shift = { ...c }; const p = this.eyeTo.clone(), t = this.aimTo.clone();
+    await this.fly(() => ({ p, t, fov: Math.min(92, (Math.atan(Math.tan((wide * Math.PI) / 360) / w) * 360) / Math.PI) }), 1.1); const full = { x: 0, y: 0, w: this.W, h: this.H, r: 0 }; if (this.route) this.window = { from: full, to: full, t: 1, dur: 1, show: true };
+  }
+  /** The view from a seat as a picture to send: our own scene, with our own picture on its screen. */
+  postcard(id: HallId, seat: Seat, w = 1080, h = 860): HTMLCanvasElement {
+    const m = this.halls.get(id)!, o = m.group.position, H = m.hall, r = this.renderer, was = m.group.visible, c = new THREE.PerspectiveCamera(46, w / h, 0.06, 80); c.layers.mask = this.eyes.layers.mask; const eye = v3(o.x + seat.x, o.y + seat.y + EYE + 0.14, o.z + seat.z - 0.04); c.position.copy(eye); c.lookAt(o.x, o.y + H.screenY + H.screenW / 4.78 - 0.9, o.z); c.updateMatrixWorld();
+    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), b = new Uint8Array(w * h * 4); m.group.visible = true; m.look(false); m.dim(0.42); m.focus(eye.sub(o)); this.projector.original(r, () => { r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(this.scene, c); r.readRenderTargetPixels(rt, 0, 0, w, h, b); r.setRenderTarget(null); }); rt.dispose(); m.group.visible = was;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d')!, im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0); return cv;
   }
 
   // ---- frame -------------------------------------------------------------
@@ -295,7 +317,7 @@ export class Stage {
       this.hall!.look(Math.abs(l.yaw) > 0.75 || Math.abs(l.pitch) > 0.8);
       const c = this.eyes; c.aspect = q.w / q.h; // same sense of size everywhere: about 76 degrees across, less only when the frame is tall
       const hf = THREE.MathUtils.lerp(56, 76, THREE.MathUtils.smoothstep(c.aspect, 0.5, 1.5)); c.fov = Math.min(92, (Math.atan(Math.tan((hf * Math.PI) / 360) / c.aspect) * 360) / Math.PI) / l.zoom; const sh = this.shift; sh.x = damp(sh.x, this.clear.x, 5, dt); sh.y = damp(sh.y, this.clear.y, 5, dt); c.setViewOffset(q.w, q.h, -sh.x, -sh.y, q.w, q.h);
-      this.hall?.focus(this.eye.clone().sub(this.hall.group.position)); c.position.copy(this.eye); const a = this.aim.clone().sub(this.eye); const yaw = Math.atan2(-a.x, -a.z) + l.yaw - this.tilt.x * 0.05, pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)) + l.pitch + this.tilt.y * 0.04; c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld();
+      this.hall?.focus(this.eye.clone().sub(this.hall.group.position)); c.position.copy(this.eye); c.position.y += this.sink; const a = this.aim.clone().sub(c.position); const yaw = Math.atan2(-a.x, -a.z) + l.yaw - this.tilt.x * 0.05, pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)) + l.pitch + this.tilt.y * 0.04; c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld();
       r.setScissorTest(true); const y = this.H - q.y - q.h; r.setViewport(q.x, y, q.w, q.h); r.setScissor(q.x, y, q.w, q.h); r.clear(); r.render(this.scene, c); r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H);
       // the window has round corners: claim its shape, wipe what lies outside, then draw the hall around it
       if (!full) { const pr = r.getPixelRatio(), u = this.frameMat.uniforms; u.box.value.set((q.x + q.w / 2) * pr, (y + q.h / 2) * pr, (q.w / 2) * pr, (q.h / 2) * pr); u.r.value = Math.min(q.r ?? 0, q.w / 2, q.h / 2) * pr; r.render(this.frameScene, this.frameCam); }

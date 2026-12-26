@@ -34,3 +34,8 @@ export const fx = {
 };
 /** 0 outside, 0.4 in the hall, 1 seated with the lights down. The film's sound opens up as you get closer. */
 export function room(v: number) { if (!ac) return; const t = ac.currentTime; pad.frequency.setTargetAtTime(90 + v * v * 1300, t, 0.7); padGain.gain.setTargetAtTime(v * 0.34, t, 0.7); }
+
+// ---- life: the best seats, and paper ---------------------------------------
+/** Stronger than a tick: the best seats feel different. */
+export const sweet = () => { hit(2400, 0.03, 0.12, 3); tone(660, 0.09, 0.04); if (native) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}); else buzz(9); };
+export const tear = () => { for (let i = 0; i < 9; i++) hit(2600 + (i % 4) * 500, 0.05, 0.05 + i * 0.006, 0.9, 'bandpass', 1500, i * 0.05); };
