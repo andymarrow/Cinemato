@@ -67,7 +67,7 @@ export class App {
 
   // ---- moving between places -------------------------------------------
   go(s: Screen) {
-    const came = this.screen; if (came !== s && ({ details: ['seats', 'sit'], ticket: ['details', 'tickets', 'sky', 'city', 'street'], tickets: ['sky', 'city', 'street', 'programme'] } as Partial<Record<Screen, Screen[]>>)[s]?.includes(came)) this.prior[s] = came; if (s !== 'sit' && this.calm) { this.calm.stop(); this.calm = undefined; } if (s !== 'ticket') awake(false); if (s !== 'seats' && s !== 'sit') murmur(0); this.tour = undefined;
+    const came = this.screen; if (came !== s && ({ details: ['seats', 'sit'], ticket: ['details', 'tickets', 'sky', 'city', 'street'], tickets: ['sky', 'city', 'street', 'programme'] } as Partial<Record<Screen, Screen[]>>)[s]?.includes(came)) this.prior[s] = came; if (s !== 'sit' && this.calm) { this.calm.stop(); this.calm = undefined; } if (s !== 'ticket') awake(false); if (s !== 'seats' && s !== 'sit') murmur(0); this.glideHome();
     const fresh = s !== this.screen; if (fresh) { this.trip.move(); this.busy = false; } this.screen = s; this.stage.settle(s === 'tickets' ? 900 : s === 'ticket' ? 12000 : 0); this.feel(); document.body.dataset.screen = s; const v = { loading: () => el('div'), sky: () => vSky(this), city: () => this.vCity(), street: () => this.vStreet(), programme: () => this.vProgramme(), seats: () => this.vSeats(), sit: () => this.vSit(), details: () => this.vDetails(), ticket: () => this.vTicket(), way: () => this.vWay(), tickets: () => this.vTickets() }[s]();
     if (s !== 'sit') this.closeReel(); const old = this.ui.firstElementChild; v.classList.add('view', 'v-' + s); const panel = v.querySelector<HTMLElement>('.slab'), was = old?.querySelector<HTMLElement>('.slab'); panel?.prepend(el('i', { class: 'skin' })); this.ui.prepend(v);
     if (panel) morph(panel, was?.getBoundingClientRect()); if (old) { if (panel) was?.classList.add('kept'); old.classList.add('out'); old.setAttribute('inert', ''); setTimeout(() => old.remove(), 380); } polish(v); this.measure(); this.mind(); if (fresh) { v.tabIndex = -1; v.setAttribute('aria-label', this.called(s)); v.focus({ preventScroll: true }); } // read out, and the keys work here straight away
@@ -265,7 +265,7 @@ export class App {
   private sum() { return el('span', { class: 'price' }, !live && el('small', {}, tl().samplePrice), el('span', { class: 'sum' }, this.cost())); }
   vSeats() {
     const L = t(); const h = hallOf(this.show!.hall), most = mostTogether(h, this.taken); const eye = el('button', { class: 'eye', 'aria-label': L.a.sit, onclick: () => this.toSit() });
-    const people = (n: number) => { this.tour = undefined; if (n === this.party) return; const q = n > most ? [] : fit(h, this.taken, n, this.focus); if (!q.length) { fx.no(); this.toast(most ? tl().upTo(most) : tl().sold); mark(); return; } this.party = n; remember(n); mark(); fx.tick(); this.pick(q, q.includes(this.focus!) ? this.focus! : q[Math.floor(q.length / 2)]); };
+    const people = (n: number) => { this.glideHome(); if (n === this.party) return; const q = n > most ? [] : fit(h, this.taken, n, this.focus); if (!q.length) { fx.no(); this.toast(most ? tl().upTo(most) : tl().sold); mark(); return; } this.party = n; remember(n); mark(); fx.tick(); this.pick(q, q.includes(this.focus!) ? this.focus! : q[Math.floor(q.length / 2)]); };
     const count = el('div', { class: 'count', role: 'group', 'aria-label': L.people }, Array.from({ length: MAX_PARTY }, (_, i) => el('button', { class: i + 1 > most ? 'no' : '', 'aria-disabled': i + 1 > most ? 'true' : null, onclick: () => people(i + 1) }, String(i + 1)))); const slide = slider(count, () => this.party - 1, (i) => people(i + 1)); const mark = () => { [...count.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === this.party))); slide(); }; mark();
     const best = () => { this.tour = undefined; const q = fit(h, this.taken, this.party); if (!q.length) return; this.stage.farther(); sweet(); this.pick(q, q[Math.floor(q.length / 2)]); this.warmAt(this.focus!); setTimeout(() => this.warmAt(null), 900); };
     const field = el('div', { class: 'field', tabIndex: 0, role: 'application', 'aria-label': L.seats }); this.scrub(field);
@@ -285,6 +285,8 @@ export class App {
   private lit: Seat | null = null;
   /** The first time, the choice glides over a few seats and back by itself. That is the whole lesson; any touch ends it. */
   private tour?: { t: number; from: Seat; way: number; seats: Seat[] };
+  /** Cut short by a button: your own seats again, wherever it had got to. */
+  private glideHome() { const g = this.tour; if (!g) return; this.tour = undefined; this.pick(g.seats, g.from); this.warmAt(null); }
   private showHow() {
     if (store.get('century.glide') || !this.focus) return; store.set('century.glide', '1'); if (this.stage.reduced) return; const all = seatsOf(hallOf(this.show!.hall)), f = this.focus, free = (d: number) => { let n = 0; for (let i = 1; i < 6; i++) if (all.some((s) => s.row === f.row && s.col === f.col + d * i && !this.taken.has(s.id))) n++; return n; }; this.tour = { t: -0.9, from: f, way: free(1) >= free(-1) ? 1 : -1, seats: this.seats };
   }
