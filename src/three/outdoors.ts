@@ -111,7 +111,7 @@ export function built(o: { light: { value: THREE.Texture | null }; fade?: { valu
         vec3 v = normalize(w - cameraPosition), N = normalize(n); if (dot(N, v) > 0.) N = -N; int kind = int(C.z + .5); vec3 a = A.rgb, glow = vec3(0.); float rough = B.y, metal = B.z, wear = C.x, F0 = .04; vec2 px = fwidth(vT), pw = vec2(fwidth(w.x) + fwidth(w.z), fwidth(w.y)) + 1e-4; float far = length(w - cameraPosition);
         vec4 L = texture2D(uLight, vL); L *= L; vec3 lamps = L.rgb*16.; float open = L.a*1.25;
         #ifdef PLANAR
-        if (any(greaterThan(abs(vL - .5), vec2(.5)))) { lamps = vec3(0.); open = 1.; } float rise = clamp(w.y, 0., 30.); lamps *= exp(-rise*.05); open = mix(open, 1., 1. - exp(-rise*.6))*(N.y > .5 ? 1. : N.y < -.5 ? .30 : .55);
+        if (any(greaterThan(abs(vL - .5), vec2(.5)))) { lamps = vec3(.34,.235,.13)*uLamp*(.35 + 1.3*texture2D(uNoise, w.xz*.0085).r); open = 1.; } float rise = clamp(w.y, 0., 30.); lamps *= exp(-rise*.05); open = mix(open, 1., 1. - exp(-rise*.6))*(N.y > .5 ? 1. : N.y < -.5 ? .30 : .55);
         #endif
         vec3 T = abs(N.y) > .7 ? vec3(1.,0.,0.) : normalize(cross(vec3(0.,1.,0.), N)), U = cross(N, T);
         float along = dot(w, T); vec4 n1 = texture2D(uNoise, abs(N.y) > .7 ? w.xz*.043 : vec2(along*.05, w.y*.05)), n2 = texture2D(uNoise, abs(N.y) > .7 ? w.xz*.31 : vec2(along*.33, w.y*.021 + n1.r*.05));
@@ -183,7 +183,7 @@ export function thing(kind: 'car' | 'body' | 'tree' | 'doll', maps: { map?: THRE
           : body ? `vec4 t = texture2D(map, vT); if (t.a < .5) discard; a = t.rgb; float lum = dot(a, vec3(.3,.6,.1)); if (hgt < 1.38 && !(a.r > a.b*1.9 && lum < .20 && lum > .02)) a = mix(a, lum*vDye*2.0, .72); soft = .25; own = mix(.75, 1.25, smoothstep(0., .9, hgt));`
           : tree ? `own = mix(.42, 1.08, vC.r); if (vC.g < .5) a = vC.b > .5 ? vec3(.42,.40,.37) : vec3(.16,.115,.08); else { vec4 t = texture2D(map, vT); vec2 tx = fwidth(vT)*1024.; if (t.a < mix(.42, .20, clamp(log2(max(tx.x, tx.y))*.25, 0., 1.))) discard; a = t.rgb*(1.05 + .55*vC.b); if (fract(at.x*.371) > .72 && a.g > a.r*.9 && hgt > 2.) a = mix(a, vec3(.36,.22,.70)*(a.g*3. + .06), .8); soft = .75; }`
           : `if (vC.g > .2 && vC.g < .3) discard; a = vec3(.80,.77,.72); if (vC.g > .4) { vec3 dy = .5 + .5*cos(6.283*(fract(at.x*.73 + at.y*.31) + vec3(.0,.28,.61))); a = mix(dy*dy*.6 + .03, vec3(.76,.70,.60), step(.72, fract(at.x*1.9))); } rough = .5;`}
-        vec2 s = vec2((w.x + 88.)/176., (w.z + 62.)/144.); vec4 L = texture2D(uSite, s); L *= L; if (any(greaterThan(abs(s - .5), vec2(.5)))) L = vec4(vec3(0.), .8); vec3 lamp = L.rgb*16.; float open = min(L.a*1.25 + .10, 1.);
+        vec2 s = vec2((w.x + 88.)/176., (w.z + 62.)/144.); vec4 L = texture2D(uSite, s); L *= L; if (any(greaterThan(abs(s - .5), vec2(.5)))) L = vec4(vec3(.0212,.0147,.0081)*uLamp, .8); vec3 lamp = L.rgb*16.; float open = min(L.a*1.25 + .10, 1.);
         ${doll ? 'lamp = vec3(.95,.80,.58); open = .16;' : 'vec2 e = vec2(2.2/176., 2.2/144.); vec3 lx = texture2D(uSite, s + e*N.xz).rgb; lamp = mix(lamp, lx*lx*16., .5)*(.55 + .25*N.y)*exp(-max(w.y - 2., 0.)*.06);'}
         float d = dot(N, uSun); float sun = sunny(w, d < 0. && soft > .5 ? -N : N); ${body || tree ? 'sun = mix(sun, sun*.55 + .12*step(.005, uSun.y), soft*step(d, 0.));' : ''}
         vec3 lit = skylight(N)*open*(${tree ? '.62 + .30*N.y' : '.56 + .44*N.y'}) + uSunC*sun*own + lamp + bounce(w, N)*open; vec3 c = a*(1. - metal)*lit*own + glow; ${tree ? 'if (vC.g > .5) c += a*uSunC*max(dot(v, uSun), 0.)*.30*step(.005, uSun.y)*own; ' : ''}
