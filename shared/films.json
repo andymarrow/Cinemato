@@ -1,0 +1,23 @@
+{"films": [
+ {"id": "doomsday", "title": "Avengers: Doomsday", "kind": "film", "genre": "action", "age": "PG-13", "minutes": 150, "tint": "#12a566", "trailer": "Wb8Tq_HD4E8"},
+ {"id": "jumanji", "title": "Jumanji: Open World", "kind": "film", "genre": "comedy", "age": "PG-13", "minutes": 126, "tint": "#e8930c", "trailer": "nIw1O3zvOfE"},
+ {"id": "birds", "title": "The Angry Birds Movie 3", "kind": "film", "genre": "animation", "age": "PG", "minutes": 98, "tint": "#e5402a", "trailer": "FjYzudbOzlY"},
+ {"id": "kifle", "title": "Yekifle Tarik", "kind": "film", "am": "የክፍሌ ታሪክ", "ethiopian": true, "genre": "drama", "tint": "#4f7fd0", "trailer": "ZUjx5-UUmf4", "keep": [0.92, 0.69]},
+ {"id": "mayaye", "title": "Mayaye", "kind": "film", "am": "ማያዬ", "ethiopian": true, "genre": "drama", "minutes": 111, "tint": "#d9a441", "trailer": "9sCDyZEs7vU"},
+ {"id": "laboro", "title": "Laboro", "kind": "film", "am": "ላቦሮ", "ethiopian": true, "genre": "thriller", "minutes": 102, "tint": "#c4452e", "read": ["ኣቦሮ", "ጓቦሮ"]},
+ {"id": "gushin", "title": "Gushin", "kind": "play", "am": "ጉሽን", "ethiopian": true, "genre": "comedy", "minutes": 110, "tint": "#3d9a5a", "read": ["ጉሽገ", "ጉስገ", "ንሽገ"]},
+ {"id": "alga", "title": "Alga Worash", "kind": "play", "am": "አልጋ ወራሽ", "ethiopian": true, "genre": "comedy", "minutes": 95, "tint": "#c2414f"},
+ {"id": "abuaraw", "title": "Abuaraw Chese", "kind": "play", "am": "አቧራው ጨሰ", "ethiopian": true, "genre": "comedy", "minutes": 100, "tint": "#b8772e"},
+ {"id": "baloch", "title": "Baloch ena Mistoch", "kind": "play", "am": "ባሎች እና ሚስቶች", "ethiopian": true, "genre": "comedy", "minutes": 100, "tint": "#7d8590"},
+ {"id": "odyssey", "title": "The Odyssey", "kind": "film", "genre": "adventure", "age": "R", "minutes": 172, "tint": "#b8612f"},
+ {"id": "spiderman", "title": "Spider-Man: Brand New Day", "kind": "film", "genre": "action", "age": "PG-13", "minutes": 145, "tint": "#d0302f"},
+ {"id": "focker", "title": "Focker In-Law", "kind": "film", "genre": "comedy", "age": "PG-13", "minutes": 105, "tint": "#a8433c"},
+ {"id": "hexed", "title": "Hexed", "kind": "film", "genre": "animation", "age": "PG", "tint": "#7a4fd0"},
+ {"id": "ebenezer", "title": "Ebenezer", "kind": "film", "genre": "drama", "age": "PG-13", "minutes": 116, "tint": "#4a6a80", "also": ["Ebenezer: A Christmas Carol"]},
+ {"id": "clayface", "title": "Clayface", "kind": "film", "genre": "horror", "age": "R", "minutes": 110, "tint": "#a83228"},
+ {"id": "wildwood", "title": "Wildwood", "kind": "film", "genre": "animation", "age": "PG-13", "minutes": 130, "tint": "#5a86a0"},
+ {"id": "dune3", "title": "Dune: Part Three", "kind": "film", "genre": "adventure", "age": "PG-13", "tint": "#d08a45", "soon": {"at": ["gast", "garad"], "post": "https://t.me/gastcinema/4994"}},
+ {"id": "iceage6", "title": "Ice Age: Boiling Point", "kind": "film", "genre": "animation", "tint": "#4a9ad0", "also": ["Ice Age 6"], "soon": {"at": ["gast", "garad"], "post": "https://t.me/gastcinema/4994"}},
+ {"id": "beekeeper2", "title": "The Beekeeper 2", "kind": "film", "genre": "action", "tint": "#d6a21f", "also": ["Beekeeper 2"], "soon": {"at": ["gast"], "post": "https://t.me/gastcinema/4994"}},
+ {"id": "narnia", "title": "Narnia: The Magician's Nephew", "kind": "film", "genre": "adventure", "tint": "#6a78c0", "also": ["Narnia"], "soon": {"at": ["garad"], "post": "https://t.me/garadmulticinema/534"}}
+]}
