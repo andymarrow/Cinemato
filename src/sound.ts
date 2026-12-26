@@ -90,3 +90,7 @@ export const fx = {
   /** One small light coming on in the distance. */ lamp(i = 0) { hit(2300 + i * 190, 0.03, 0.05, 9, 'bandpass', 2100 + i * 190, i * 0.06); if (native) setTimeout(() => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}), i * 60); },
   yes() { tone(392, 0.5, 0.1); tone(523.3, 0.6, 0.1, 523.3, 0.09); tone(784, 0.9, 0.08, 784, 0.18); if (native) Haptics.notification({ type: NotificationType.Success }).catch(() => {}); else buzz(25); },
 };
+// ---- life: the best seats, and paper ---------------------------------------
+/** Stronger than a tick: the best seats feel different. */
+export const sweet = () => { hit(2400, 0.03, 0.12, 3); tone(660, 0.09, 0.04); if (native) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}); else buzz(9); };
+export const tear = () => { for (let i = 0; i < 9; i++) hit(2600 + (i % 4) * 500, 0.05, 0.05 + i * 0.006, 0.9, 'bandpass', 1500, i * 0.05); };

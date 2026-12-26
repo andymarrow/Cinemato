@@ -17,15 +17,14 @@ export class Projector {
   constructor(private stills: Record<string, THREE.Texture | null>, private open: (file: Promise<Blob>) => Promise<THREE.Texture>) {
     this.blank.needsUpdate = true; this.target.texture.colorSpace = THREE.SRGBColorSpace; // four times as many steps in the dark, at the same size
     this.m = new THREE.ShaderMaterial({
-      uniforms: { a: { value: this.blank }, b: { value: this.blank }, k: { value: 1 }, lead: { value: -1 }, t: light.uTime, ca: { value: new THREE.Vector3(1, 1, 0) }, cb: { value: new THREE.Vector3(1, 1, 0) } },
+      uniforms: { a: { value: this.blank }, b: { value: this.blank }, k: { value: 1 }, lead: { value: -1 }, tint: { value: new THREE.Color('#d8d2c6') }, t: light.uTime, ca: { value: new THREE.Vector3(1, 1, 0) }, cb: { value: new THREE.Vector3(1, 1, 0) } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }',
-      // countdown: the sign's segmented ring, sweeping once a second
-      fragmentShader: `uniform sampler2D a, b; uniform float k, lead, t; uniform vec3 ca, cb; varying vec2 v;
+      // countdown: a plain clock in the cinema's own colour, sweeping once a second
+      fragmentShader: `uniform sampler2D a, b; uniform float k, lead, t; uniform vec3 ca, cb, tint; varying vec2 v;
         void main(){ vec3 c = mix(texture2D(a, (v-.5)*ca.xy*(1.-.06*ca.z)+.5).rgb, texture2D(b, (v-.5)*cb.xy*(1.-.06*cb.z)+.5).rgb, k);
           if (lead >= 0.) { vec2 p = (v-.5)*vec2(2.39,1.); float r = length(p), n = floor(lead), f = fract(lead); vec3 g = vec3(.012,.011,.016);
-            float an = atan(p.x, p.y)/6.28318; an = an < 0. ? an+1. : an; float seg = floor(an*16.); float ring = smoothstep(.206,.21,r)*smoothstep(.384,.38,r);
-            float gap = smoothstep(.0,.05,abs(fract(an*16.)-.5)*-1.+.5); float on = step(seg/16., f);
-            vec3 vio = mix(vec3(.30,.05,.42), vec3(.04,.36,.72), seg/15.); vec3 col = mix(g, vio*1.5, ring*gap*(on*.92+.08));
+            float an = atan(p.x, p.y)/6.28318; an = an < 0. ? an+1. : an; float w = fwidth(r)*1.2; float hand = smoothstep(w, 0., abs(r - .33) - .004) + smoothstep(w, 0., abs(r - .37) - .0022), cross = (smoothstep(w, 0., abs(p.x) - .0014) + smoothstep(w, 0., abs(p.y) - .0014))*step(.05, r);
+            vec3 col = mix(mix(tint*.012, tint*.045, step(an, f)), tint*.8, min(1., cross*.3 + hand)*.9);
             float left = 3.-n; float dots = 0.; for (float i = 0.; i < 3.; i++) if (i < left) dots = max(dots, smoothstep(.03,.026,length(p-vec2((i-(left-1.)*.5)*.09,0.))));
             col = mix(col, vec3(.95,.90,.82), dots); c = mix(col, c, smoothstep(2.86,3.,lead)); }
           gl_FragColor = vec4(lead >= 0. && lead < 2.9 ? c : c*c*.55 + c*1.12, 1.); }`,
@@ -52,6 +51,9 @@ export class Projector {
   }
   /** Only this film and the last one stay unpacked. */
   private tidy() { if (this.up !== this.now) return; for (const [id, f] of this.frames) if (id !== this.now && id !== this.before) { const u = this.m.uniforms; u.a.value = u.b.value; u.ca.value.copy(u.cb.value); this.frames.delete(id); this.tried.delete(id); f.forEach((x) => x.t.dispose()); } }
+  /** For pictures people send each other: our own drawing stands in for the studio's while `take` runs. */
+  original(r: THREE.WebGLRenderer, take: () => void) { const u = this.m.uniforms, was = [u.a.value, u.b.value, u.k.value, u.lead.value, u.ca.value.clone(), u.cb.value.clone()]; const draw = () => { r.setRenderTarget(this.target); r.render(this.scene, this.cam); r.setRenderTarget(null); }; u.a.value = u.b.value = this.stills[this.now] ?? this.blank; u.k.value = 1; u.lead.value = -1; u.ca.value.set(1, 1, 0); u.cb.value.set(1, 1, 0); draw(); try { take(); } finally { [u.a.value, u.b.value, u.k.value, u.lead.value, u.ca.value, u.cb.value] = was; draw(); } }
+  /** Every cinema counts down in its own colour. */ dress(tint: string) { this.m.uniforms.tint.value.set(tint).lerp(new THREE.Color('#f2ead8'), 0.35); }
   countdown() { this.leader = 0; this.lastTick = -1; this.hold = 0; }
   skip() { this.leader = -1; }
   private ran = -1e9;

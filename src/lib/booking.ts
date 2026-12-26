@@ -4,7 +4,7 @@ import { findShow, isOpen, type Show } from './programme.ts';
 import { here } from './here.ts';
 import { store } from './store.ts';
 
-export interface Booking { code: string; show: Show; seats: string[]; name: string; phone: string; total: number; at: number; view?: string; preview: boolean }
+export interface Booking { code: string; show: Show; seats: string[]; name: string; phone: string; total: number; at: number; view?: string; preview: boolean; /** An evening worth keeping. */ star?: boolean; /** Its stub has been torn off. */ torn?: boolean }
 export class SeatsTaken extends Error { seats: string[]; constructor(seats: string[]) { super('taken'); this.seats = seats; } }
 export class Offline extends Error {}
 /** This phone number has all the bookings it can have for this show. */ export class Enough extends Error {}
@@ -25,7 +25,9 @@ export function cleanPhone(p: string): string | null {
 const KEY = 'century.tickets';
 export const saved = (): Booking[] => store.read<Booking[]>(KEY, []);
 export function keep(b: Booking) {
-  const all = [b, ...saved().filter((x) => x.code !== b.code)].slice(0, 20);
+  put([b, ...saved().filter((x) => x.code !== b.code)].slice(0, 120));
+}
+export function put(all: Booking[]) {
   const whole = JSON.stringify(all); if (!store.set(KEY, whole) && !store.set(KEY, JSON.stringify(all.map((x) => ({ ...x, view: undefined }))))) store.set(KEY, whole); // storage full: drop the pictures, never the tickets
 }
 
@@ -73,5 +75,7 @@ class RemoteDesk implements Desk {
 }
 
 const base = (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL;
+/** Whether a real booking desk answers. Without one, everything is a preview and says so. */
+export const live = !!base;
 export const desk: Desk = base ? new RemoteDesk(base.replace(/\/$/, '')) : new LocalDesk();
 export { isOpen };
