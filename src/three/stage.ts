@@ -205,7 +205,7 @@ export class Stage {
   private over = (): Pose => { const s = this.city.spot(this.chosen), wide = this.free.w > this.free.h, a = s.face.clone().applyAxisAngle(v3(0, 1, 0), 0.42), d = Math.max(this.fit(wide ? 430 : 375, 330, 38), 680) * (wide ? 1 : 0.94); return { p: s.p.clone().addScaledVector(a, d * 0.965).add(v3(0, d * (wide ? 0.25 : 0.3), 0)), t: s.p.clone().add(v3(0, s.tall * (wide ? 0.62 : 0.6), 0)), fov: 38 }; };
   /** First sight of Addis, or back up from a cinema. */
   toCity(id: CinemaId, first = false) {
-    this.where = 'city'; this.city.high = false; this.chosen = id; this.wide.near = 20; this.wide.far = 120000; this.window.show = false; const g = this.over(), s = this.city.spot(id);
+    this.where = 'city'; if (this.modest) this.leave(); this.city.high = false; this.chosen = id; this.wide.near = 20; this.wide.far = 120000; this.window.show = false; const g = this.over(), s = this.city.spot(id);
     this.pose = first ? { p: v3(s.p.x + 1500, 5200, s.p.z + 8200), t: v3(s.p.x - 200, 0, s.p.z - 1800), fov: 44 } : { p: s.p.clone().addScaledVector(s.face, 330).add(v3(0, 90, 0)), t: g.t.clone(), fov: 40 }; return this.fly(this.over, first ? 4.6 : 2.2, 0, CITY);
   }
   choose(id: CinemaId) { const a = this.city.spot(this.chosen).p, b = this.city.spot(id).p, d = a.distanceTo(b); this.chosen = id; return this.fly(this.over, Math.min(2.6, 1.3 + d / 5200), d * 0.13, CITY); }
@@ -323,7 +323,7 @@ export class Stage {
   private sky = (): Pose => { const fov = 36, f = this.H / 2 / Math.tan((fov * Math.PI) / 360), q = stand(this.tops(), this.side, Stage.EL, f, this.free.w, this.free.h, this.margin); return { p: v3(...q.p), t: v3(...q.c), fov }; };
   /** Up until all of Addis lies below. The first time, down out of the evening. */
   above(first = false) {
-    const f = this.H / 2 / Math.tan((36 * Math.PI) / 360); this.side = bestSide(this.tops(), Stage.EL, f, this.free.w, this.free.h, this.margin); const was = this.where; this.where = 'city'; this.city.high = true; this.city.facing = this.side; this.wide.near = 20; this.wide.far = 120000; this.window.show = false; const g = this.sky();
+    const f = this.H / 2 / Math.tan((36 * Math.PI) / 360); this.side = bestSide(this.tops(), Stage.EL, f, this.free.w, this.free.h, this.margin); const was = this.where; this.where = 'city'; if (this.modest) this.leave(); /* a small phone has no room for both */ this.city.high = true; this.city.facing = this.side; this.wide.near = 20; this.wide.far = 120000; this.window.show = false; const g = this.sky();
     if (first) this.pose = { p: g.t.clone().add(g.p.clone().sub(g.t).multiplyScalar(1.3)).add(v3(0, 900, 0)), t: g.t.clone(), fov: 40 }; else if (was === 'cinema') { const s = this.city.spot(this.cinema.id); this.pose = { p: s.p.clone().addScaledVector(s.face, 900).add(v3(0, 700, 0)), t: s.p.clone(), fov: 40 }; }
     return this.fly(this.sky, first ? 3.2 : 1.6, 0, ABOVE);
   }
