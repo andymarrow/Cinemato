@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 
 Image.MAX_IMAGE_PIXELS = 12_000_000
-LETTERS = {'row': '0123456789:APMCD ', 'way': '23D ', 'hall': 'C0123456789 ', 'head': '0123456789ACDEGILMNO ', 'date': '0123456789ABCDEFGJLMNOPRSTUVY- ', 'span': '0123456789- ', 'title': '', 'amh': None}
+LETTERS = {'row': '0123456789:APMCD ', 'way': '23D ', 'hall': 'C0123456789 ', 'head': '0123456789ACDEGILMNO ', 'date': '0123456789ABCDEFGJLMNOPRSTUVY- ', 'clock': '0123456789:', 'span': '0123456789- ', 'title': '', 'amh': None}
 
 WAYS = 5
 OLD = os.environ.get('OLD_TESSDATA', os.path.join(os.path.dirname(os.path.abspath(__file__)), '.old'))   # eng.traineddata of tesseract-ocr/tessdata 4.1.0
@@ -21,7 +21,9 @@ def tesseract(pictures, *args, lang='eng', old=False):
             names.append(os.path.join(d, f'{i}.png')); p.save(names[-1], dpi=(300, 300))
         listing = os.path.join(d, 'all.txt'); open(listing, 'w').write('\n'.join(names) + '\n')
         r = subprocess.run(['tesseract', listing, 'stdout', *(['--tessdata-dir', OLD, '--oem', '0'] if old else []), '-l', lang, *args, '-c', 'tessedit_create_tsv=1'], capture_output=True, timeout=300, env={'PATH': '/usr/local/bin:/usr/bin:/bin', 'OMP_THREAD_LIMIT': '1'})
-        if r.returncode: raise RuntimeError('tesseract could not read')
+    if r.returncode:   # the classic engine trips over a rare picture and takes the others down with it
+        if len(pictures) == 1: return [[]]
+        h = len(pictures) // 2; return tesseract(pictures[:h], *args, lang=lang, old=old) + tesseract(pictures[h:], *args, lang=lang, old=old)
     out = [[] for _ in pictures]
     for line in r.stdout.decode('utf8', 'replace').splitlines():
         c = line.split('\t')
@@ -85,8 +87,46 @@ class Eye:
             self.seen[k] = self.fit([int(x0 + 2 + at[0]), y, max(4, h), h], .45) if len(at) else None
         return self.seen[k]
 
-    def cut(self, box, way):
-        x, y, w, h = box; W, H = self.im.size; e = 3; x0, y0, x1, y1 = max(0, x - e), max(0, y - e), min(W, x + w + e), min(H, y + h + e)
+    def white(self):
+        """What is written in white on a coloured poster: words by the Amharic reader, and the exact place of every piece of every line."""
+        if 'white' not in self.seen:
+            m = np.clip((self.px.min(2) - 110) / 110, 0, 1); big = Image.fromarray(255 - (m * 255).astype(np.uint8)).resize((self.im.width * 4, self.im.height * 4), Image.LANCZOS)
+            self.seen['white'] = [[round(x / 4), round(y / 4), round(w / 4), round(h / 4), round(c), t] for x, y, w, h, c, t in tesseract([big], '--psm', '6', lang='amh')[0]]
+        return self.seen['white']
+
+    def bands(self, x0, x1, y0, y1):
+        """Lines of white text between x0 and x1: each [top, height, pieces], a piece being [left, width, starts with the letter for 'at']."""
+        k = f'bands{x0},{x1},{y0},{y1}'
+        if k not in self.seen:
+            on = np.clip((self.px[y0:y1, x0:x1].min(2) - 110) / 110, 0, 1) > .27; out = []; t = None
+            for y, r in enumerate([*on.any(1), False]):
+                if r and t is None: t = y
+                if not r and t is not None:
+                    if y - t >= 5: out.append([y0 + t, y - t, self.pieces(on[t:y], x0)])
+                    t = None
+            self.seen[k] = out
+        return self.seen[k]
+
+    @staticmethod
+    def pieces(on, x0):
+        H = on.shape[0]; at = np.flatnonzero(on.any(0)); out = []; runs = np.split(at, np.flatnonzero(np.diff(at) > max(3, .42 * min(H, 12))) + 1)
+        for run in list(runs):
+            if len(run) and 51 < run[-1] - run[0] + 1 < 66:   # no time is this wide: 'and' stands too close behind it
+                i = np.flatnonzero(np.diff(run) > 2); i = i[(run[-1] - run[i] > 11) & (run[-1] - run[i] < 21)]
+                if len(i): k = next(j for j, r in enumerate(runs) if r is run); j = i[np.argmax(np.diff(run)[i])] + 1; runs[k:k + 1] = [run[:j], run[j:]]
+        for run in runs:
+            if not len(run): continue
+            a, b = int(run[0]), int(run[-1]) + 1; cut = 0
+            for w in (7, 8, 9, 10):   # the letter for 'at' is an arch: two full legs with nothing between them at the foot
+                g = on[:, a:a + w]
+                if b - a < w + 12 or not g.any(): break
+                y = np.flatnonzero(g.any(1)); g = g[y[0]:y[-1] + 1]; n = len(g)
+                if n > 6 and g[:, :3].any(1).mean() > .75 and g[:, -3:].any(1).mean() > .75 and g[-max(2, n // 3):, 3:-3].sum() <= 1 and on[:, a + w].sum() <= 1: cut = x0 + a + w; break
+            out.append([x0 + a, b - a, cut])
+        return out
+
+    def cut(self, box, way, left=3):
+        x, y, w, h = box; W, H = self.im.size; e = 3; x0, y0, x1, y1 = max(0, x - left), max(0, y - e), min(W, x + w + e), min(H, y + h + e)
         p = self.px[y0:y1, x0:x1]; ground = np.median(p.reshape(-1, 3), 0); d = p - ground; far = np.sqrt((d ** 2).sum(2))
         if way in (0, 3, 4): t = d[far >= np.percentile(far, 92)].mean(0); g = d @ (t / max(np.linalg.norm(t), 1))   # along the line from ground colour to letter colour
         elif way == 1: g = np.abs(d @ np.array([.299, .587, .114], np.float32))
@@ -100,10 +140,10 @@ class Eye:
     def lines(self, boxes, kind):
         """Each box read as one line by both readers, five ways each: [new engine's five, old engine's five]."""
         want = [b for b in dict.fromkeys(tuple(b) for b in boxes) if f'{kind}{list(b)}' not in self.seen]
-        letters = LETTERS[kind]; cuts = [self.cut(b, way) for b in want for way in range(WAYS)]
+        letters = LETTERS[kind]; cuts = [self.cut(b, way, 0 if kind == 'clock' else 3) for b in want for way in range(WAYS)]
         for i, b in enumerate(want): self.seen[f'{kind}{list(b)}'] = []
-        for old in ((False, True) if letters is not None else (False,)):
-            said = tesseract(cuts, '--psm', '7', *(['-c', 'tessedit_char_whitelist=' + letters] if letters else []), lang='eng' if letters is not None else 'amh', old=old)
+        for second in (False, True):
+            said = tesseract(cuts, '--psm', '7', *(['-c', 'tessedit_char_whitelist=' + letters] if letters else []), lang='eng' if letters is not None else 'Ethiopic' if second else 'amh', old=second and letters is not None)
             for i, b in enumerate(want): self.seen[f'{kind}{list(b)}'].append([' '.join(w[5] for w in sorted(said[i * WAYS + k])) for k in range(WAYS)])
         return [self.seen[f'{kind}{list(b)}'] for b in boxes]
 
@@ -111,6 +151,8 @@ class Eye:
 class Memory:
     def __init__(self, saved): self.size = tuple(saved['size']); self.seen = saved['seen']
     def page(self): return self.seen['page']
+    def white(self): return self.seen['white']
+    def bands(self, x0, x1, y0, y1): return self.seen[f'bands{x0},{x1},{y0},{y1}']
     def after(self, box): return self.seen[f'after{list(box)}']
     def fit(self, box, gap=1.0): return self.seen[f'fit{list(box)}{gap}']
     def lines(self, boxes, kind): return [self.seen[f'{kind}{list(b)}'] for b in boxes]

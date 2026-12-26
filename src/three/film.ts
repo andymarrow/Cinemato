@@ -41,7 +41,7 @@ export class Projector {
   }
   /** Three moments of the trailer, as YouTube publishes them. Tried again later if the phone was offline. */
   private async fetchFrames(id: string) {
-    const last = this.tried.get(id) ?? -1e9; if (this.frames.has(id) || performance.now() - last < 20000) return; this.tried.set(id, performance.now()); const yt = FILMS.find((f) => f.id === id)!.trailer;
+    const last = this.tried.get(id) ?? -1e9; if (this.frames.has(id) || performance.now() - last < 20000) return; this.tried.set(id, performance.now()); const yt = FILMS.find((f) => f.id === id)?.trailer; if (!yt) return;
     const got = (await Promise.all([1, 2, 3].map((n) => this.moment(yt, n).catch(() => null)))).flatMap((f) => (f ? [f] : [])); if (got.length) { this.frames.set(id, got); if (this.now === id) { this.turn = 0; this.put(id, got[0]); } if (performance.now() - this.ran > 500) { this.blend = 1; this.tidy(); } }
   }
   /** Never the wrong film for long: without an answer from YouTube our own picture goes up, and the real one follows when it comes. */
