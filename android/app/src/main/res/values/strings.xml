@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Century Cinema</string>
+    <string name="title_activity_main">Century Cinema</string>
+    <string name="package_name">et.century.cinema</string>
+    <string name="custom_url_scheme">et.century.cinema</string>
+</resources>

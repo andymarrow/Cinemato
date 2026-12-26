@@ -1,0 +1,187 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { baked, light, TONE } from './shaders';
+import { Projector } from './film';
+import { HallModel, FAR, NEAR } from './hall';
+import { city, glass } from './city';
+import { HALLS, LOBBY_Y, LOBBY_Z, EYE, dims, type Hall, type HallId, type Seat } from '../lib/layout';
+
+export interface Rect { x: number; y: number; w: number; h: number }
+interface Pose { p: THREE.Vector3; t: THREE.Vector3; fov: number }
+const OUT = 3; // everything outside the seat you are sitting in
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeOut = (t: number) => 1 - (1 - t) ** 4;
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const damp = (a: number, b: number, l: number, dt: number) => a + (b - a) * (1 - Math.exp(-l * dt));
+
+export class Stage {
+  renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); wide = new THREE.PerspectiveCamera(36, 1, 1, 1600); eyes = new THREE.PerspectiveCamera(50, 1, 0.06, 80);
+  halls = new Map<HallId, HallModel>(); projector!: Projector; W = 1; H = 1;
+  /** Space the interface leaves free; the wide camera composes inside it. */
+  free: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  /** Where the seat view is drawn. Grows from a window to the whole display. */
+  window: { from: Rect; to: Rect; t: number; dur: number; show: boolean } = { from: { x: 0, y: 0, w: 0, h: 0 }, to: { x: 0, y: 0, w: 0, h: 0 }, t: 1, dur: 0.6, show: false };
+  onFrame?: (dt: number) => void; reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  private lid = new THREE.Group(); private lidMats: THREE.ShaderMaterial[] = []; private glassMat = glass(); private lidT = 0; private lidTo = 0;
+  private outside = new THREE.Group(); private town!: ReturnType<typeof city>; private rings: THREE.Mesh[] = []; private words: THREE.Mesh[] = []; private signT = -1;
+  private from: Pose = { p: v3(20, 26, 96), t: v3(-20, 88, 0), fov: 44 }; private pose: Pose = { p: this.from.p.clone(), t: this.from.t.clone(), fov: 44 }; private goal: () => Pose = () => this.pose; private k = 1; private dur = 1; private arc = 0; private done?: () => void;
+  private off = { x: 0, y: 0, tx: 0, ty: 0 }; private centre = { x: 0, y: 0 };
+  private eye = v3(); private eyeTo = v3(); private look = { yaw: 0, pitch: 0, ty: 0, tp: 0, zoom: 1 }; private aim = v3(); private aimTo = v3(); private tilt = { x: 0, y: 0, tx: 0, ty: 0 };
+  private hall?: HallModel; private route?: THREE.Group; private routeT = 0; private running = true; private last = 0; private slow = 0; private pr = 1; private fps = 0;
+  zoom = { k: 1, x: 0, z: 0, tk: 1, tx: 0, tz: 0 };
+
+  constructor(public canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; this.renderer.autoClear = false; this.pr = Math.min(devicePixelRatio, 2);
+    this.wide.layers.enable(FAR); this.wide.layers.enable(OUT); this.eyes.layers.enable(NEAR);
+    addEventListener('resize', () => this.resize()); this.resize();
+    document.addEventListener('visibilitychange', () => { this.running = !document.hidden; if (this.running) { this.last = 0; this.projector?.play(); requestAnimationFrame(this.frame); } else this.projector?.pause(); });
+  }
+  resize() { this.W = innerWidth; this.H = innerHeight; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(this.W, this.H, false); }
+
+  async load(films: string[], base: string, progress: (f: number) => void) {
+    let n = 0; const total = 13 + films.length; const tick = <T>(x: T) => { progress(++n / total); return x; };
+    const tl = new THREE.TextureLoader(), gl = new GLTFLoader();
+    const tex = (name: string, flip = false) => tl.loadAsync(`${base}${name}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = flip; t.anisotropy = 4; return tick(t); });
+    const glb = async (name: string) => { const out: Record<string, THREE.BufferGeometry> = {}; const g = await gl.loadAsync(`${base}${name}.glb`); g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o instanceof THREE.Mesh) out[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld); }); return tick(out); };
+    const [mall, props, T, H, S] = await Promise.all([glb('mall'), glb('props'),
+      Promise.all(['mall', 'site', 'tower', 'lid', 'lid_sign', 'lobby'].map((x) => tex(x))),
+      Promise.all(HALLS.map(async (h) => ({ h, geo: Object.values(await glb(h.id))[0], house: await tex(h.id + '_house'), film: await tex(h.id + '_film') }))),
+      Promise.all(films.map((f) => tex('film-' + f, true)))]);
+    this.projector = new Projector(Object.fromEntries(films.map((f, i) => [f, S[i]])), base);
+    const add = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D = this.outside) => { const o = new THREE.Mesh(g, m); to.add(o); return o; };
+    add(mall.mall, baked(T[0])); add(mall.site, baked(T[1])); add(mall.tower, baked(T[2])); this.lobby = add(mall.lobby, baked(T[5]));
+    const lidM = baked(T[3], { fade: true, sign: T[4] }); this.lidMats.push(lidM); add(mall.lid, lidM, this.lid); add(mall.glass, this.glassMat).renderOrder = 5;
+    const lamp = (c: string) => { const m = new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(c) }, on: { value: 0 }, uFade: { value: 1 } }, vertexShader: 'varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform vec3 c; uniform float on, uFade; varying vec3 n; ${TONE} void main(){ if (hash(floor(gl_FragCoord.xy)) > uFade) discard; float f = .55 + .45*step(.5, n.z); gl_FragColor = vec4(tone(mix(vec3(.10,.10,.13)*f, c*f*1.5, on)), 1.); }` }); this.lidMats.push(m); return m; };
+    const ramp = ['#7a2f86', '#74338f', '#6c3a98', '#6443a2', '#5b4fae', '#525cba', '#486ac5', '#3f78cf', '#3686d6', '#3093da', '#309fdb', '#38a9da', '#45b2d8'];
+    for (let i = 0; i < 13; i++) this.rings.push(add(mall['ring' + String(i).padStart(2, '0')], lamp(ramp[i]), this.lid));
+    for (const w of ['word0', 'word1']) this.words.push(add(mall[w], lamp('#f03a22'), this.lid));
+    this.outside.add(this.lid); this.town = city(props); this.outside.add(this.town.group); this.outside.traverse((o) => o.layers.set(OUT)); this.scene.add(this.outside);
+    for (const x of H) { const m = new HallModel(x.h, x.geo, { house: x.house, film: x.film }, props); this.halls.set(x.h.id as HallId, m); this.scene.add(m.group); m.group.visible = false; }
+    // warm the shaders up so that the first flight does not stutter
+    this.halls.forEach((h) => (h.group.visible = true)); this.eyes.layers.enableAll(); this.renderer.compile(this.scene, this.eyes); this.eyes.layers.set(0); this.eyes.layers.enable(NEAR); this.halls.forEach((h) => (h.group.visible = false));
+  }
+  private lobby!: THREE.Mesh;
+  start() { requestAnimationFrame(this.frame); }
+
+  // ---- shots -------------------------------------------------------------
+  /** Distance at which a box w by h metres fills the free part of the display. */
+  private fit(w: number, h: number, fov: number, fill = 0.94) { const t = Math.tan((fov * Math.PI) / 360) * 2; return Math.max((w * this.H) / (this.free.w * t), (h * this.H) / (this.free.h * t)) / fill; }
+  private fly(goal: () => Pose, dur: number, arc = 0) {
+    this.from = { p: this.pose.p.clone(), t: this.pose.t.clone(), fov: this.pose.fov }; this.goal = goal; this.k = 0; this.dur = this.reduced ? Math.min(dur, 0.01) : dur; this.arc = this.reduced ? 0 : arc;
+    return new Promise<void>((r) => { this.done?.(); this.done = r; });
+  }
+  arrive() {
+    setTimeout(() => (this.signT = 0), this.reduced ? 0 : 2300);
+    return this.fly(() => { const d = Math.max(this.fit(27, 26, 40), 44); return { p: v3(d * 0.24, 2.4, d), t: v3(-0.6, 13.2, 0), fov: 40 }; }, 5.2);
+  }
+  /** Back out to the street. */
+  street() { this.lidTo = 0; this.signT = Math.max(this.signT, 0); this.window.show = false; return this.fly(() => { const d = Math.max(this.fit(27, 26, 40), 44); return { p: v3(d * 0.24, 2.4, d), t: v3(-0.6, 13.2, 0), fov: 40 }; }, 2.4, 14); }
+  overview(id: HallId | null) {
+    this.lidTo = 1; this.halls.forEach((h) => (h.group.visible = true));
+    return this.fly(() => {
+      const h = id ? HALLS.find((x) => x.id === id)! : HALLS[0]; const land = this.free.w > this.free.h * 1.15; const el = 0.88;
+      const d = this.fit(land ? 56 : 25, land ? 34 : 27, 30); const x = land ? h.x * 0.25 : h.x * 0.93;
+      return { p: v3(x + d * 0.13, 12 + d * Math.sin(el), -20 + d * Math.cos(el)), t: v3(x, 12, -21.5), fov: 30 };
+    }, this.lidT < 0.5 ? 3 : 1.15, this.lidT < 0.5 ? 10 : 0);
+  }
+  intoHall(id: HallId) {
+    const m = this.halls.get(id)!; this.hall = m; this.zoom = { k: 1, x: 0, z: 0, tk: 1, tx: 0, tz: 0 };
+    const d = dims(m.hall), o = d.origin; const land = this.free.w > this.free.h; const el = land ? 0.86 : 1.0;
+    return this.fly(() => {
+      const dist = this.fit(d.width * 0.99, d.length * Math.sin(el) * 0.86, 30) / this.zoom.k;
+      const t = v3(o[0] + this.zoom.x, o[1] + d.top * 0.45, o[2] + d.length * 0.5 + this.zoom.z); return { p: t.clone().add(v3(0, dist * Math.sin(el), dist * Math.cos(el))), t, fov: 30 };
+    }, 2.1);
+  }
+  /** Points the live view at a seat. The camera glides from seat to seat. */
+  watch(seat: Seat, instant = false) {
+    const m = this.hall!; const o = m.group.position; const h = m.hall;
+    this.eyeTo.set(o.x + seat.x, o.y + seat.y + EYE, o.z + seat.z - 0.04); this.aimTo.set(o.x, o.y + h.screenY + h.screenW / 4.78 - 0.25, o.z);
+    if (instant) { this.eye.copy(this.eyeTo); this.aim.copy(this.aimTo); }
+  }
+  openWindow(to: Rect, from?: Rect, dur = 0.6) { const w = this.window; w.from = from ?? this.windowRect(); w.to = to; w.t = this.reduced ? 1 : 0; w.dur = dur; w.show = true; }
+  windowRect(): Rect { const w = this.window, k = easeOut(w.t), l = (a: number, b: number) => a + (b - a) * k; return { x: l(w.from.x, w.to.x), y: l(w.from.y, w.to.y), w: l(w.from.w, w.to.w), h: l(w.from.h, w.to.h) }; }
+  turn(dx: number, dy: number) { const s = (this.eyes.fov * Math.PI) / 180 / this.H; this.look.ty = THREE.MathUtils.clamp(this.look.ty + dx * s, -2.7, 2.7); this.look.tp = THREE.MathUtils.clamp(this.look.tp + dy * s, -0.95, 0.9); }
+  centreView() { this.look.ty = this.look.tp = 0; this.look.zoom = 1; }
+  pinchView(k: number) { this.look.zoom = THREE.MathUtils.clamp(this.look.zoom * k, 0.85, 2.4); }
+  /** Small parallax from a moving phone or pointer, -1..1. */
+  lean(x: number, y: number) { this.tilt.tx = x; this.tilt.ty = y; }
+
+  /** Nearest seat to a point on the display, in the wide view. */
+  seatAt(px: number, py: number, reach = 46): Seat | null {
+    const m = this.hall!; let best: Seat | null = null, bd = reach * reach; const p = v3();
+    for (const s of m.seats) { p.set(s.x, s.y + 0.62, s.z).add(m.group.position).project(this.wide); const dx = (p.x * 0.5 + 0.5) * this.W - px, dy = (-p.y * 0.5 + 0.5) * this.H - py; const d = dx * dx + dy * dy * 1.35; if (d < bd) { bd = d; best = s; } }
+    return best;
+  }
+  toScreen(s: Seat, up = 1.1) { const p = v3(s.x, s.y + up, s.z).add(this.hall!.group.position).project(this.wide); return { x: (p.x * 0.5 + 0.5) * this.W, y: (-p.y * 0.5 + 0.5) * this.H }; }
+
+  filmGain(v: number) { light.uFilmGain.value = v; }
+  lidOpen() { if (this.lidTo < 1) this.overview('C1'); }
+
+  // ---- the way to your seat ---------------------------------------------
+  showRoute(hall: Hall, seat: Seat) {
+    this.clearRoute(); const d = dims(hall), o = v3(...d.origin);
+    const a0 = -d.seatsW / 2 + hall.blocks[0] * hall.pitch + hall.aisle / 2, a1 = -a0; const ax = seat.block === 0 ? a0 : seat.block === 2 ? a1 : Math.abs(seat.x - a0) < Math.abs(seat.x - a1) ? a0 : a1;
+    const wx = o.x + ax; const lift = 0.12; const pts: THREE.Vector3[] = [v3(0, LOBBY_Y + lift, -1.2)]; const side = wx < 0 ? -1 : 1;
+    if (Math.abs(wx) < 8) pts.push(v3(side * 7.4, LOBBY_Y + lift, -1.9), v3(side * 7.4, LOBBY_Y + lift, -8.6)); else pts.push(v3(wx - side * 2, LOBBY_Y + lift, -1.6));
+    pts.push(v3(wx, LOBBY_Y + lift, -9.4), v3(wx, LOBBY_Y + lift, LOBBY_Z - 1.7));
+    const front = seat.z - 0.55; pts.push(v3(wx, o.y + seat.y + lift, o.z + front), v3(o.x + seat.x, o.y + seat.y + lift, o.z + front));
+    const path = new THREE.CurvePath<THREE.Vector3>(); for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; const r = 0.7; const d1 = b.clone().sub(a), len = d1.length(); d1.normalize(); const s = i > 1 ? a.clone().addScaledVector(d1, Math.min(r, len / 3)) : a, e = i < pts.length - 1 ? b.clone().addScaledVector(d1, -Math.min(r, len / 3)) : b; path.add(new THREE.LineCurve3(s, e)); if (i < pts.length - 1) { const d2 = pts[i + 1].clone().sub(b), l2 = d2.length(); path.add(new THREE.QuadraticBezierCurve3(e, b, b.clone().addScaledVector(d2.normalize(), Math.min(r, l2 / 3)))); } }
+    const L = path.getLength(), n = Math.ceil(L * 3); const pos: number[] = [], u: number[] = [], idx: number[] = []; const p = path.getSpacedPoints(n);
+    p.forEach((q, i) => { const t = p[Math.min(n, i + 1)].clone().sub(p[Math.max(0, i - 1)]).setY(0).normalize(); const w = 0.14; pos.push(q.x - t.z * w, q.y, q.z + t.x * w, q.x + t.z * w, q.y, q.z - t.x * w); u.push(i / n, 0, i / n, 1); if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthTest: false, uniforms: { k: { value: 0 }, L: { value: L } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float k, L; varying vec2 v; void main(){ float d = v.x*L; float ahead = step(k, v.x); if (ahead > .5 && fract(d/1.1) > .52) discard; gl_FragColor = vec4(mix(vec3(.93,.21,.12), vec3(1.), ahead), ahead > .5 ? .8 : 1.); }' });
+    const line = new THREE.Mesh(g, m); line.renderOrder = 20; line.frustumCulled = false;
+    const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.1, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true })); dot.renderOrder = 21; const core = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.93, 0.21, 0.12), depthTest: false, transparent: true })); core.renderOrder = 22; dot.add(core);
+    this.route = new THREE.Group(); this.route.add(line, dot); this.route.traverse((x) => x.layers.set(OUT)); this.scene.add(this.route); this.routeT = 0; this.route.userData = { path, m, dot, L };
+    this.window.show = false; this.lidTo = 1; this.halls.forEach((h) => { h.group.visible = true; h.houseTo = h.hall === hall ? 0.95 : 0.25; });
+    return this.fly(() => { // follow the walker from above
+      const q = path.getPointAt(this.walk()); const dist = this.fit(15, 15, 32); return { p: q.clone().add(v3(dist * 0.1, dist * 0.8, dist * 0.6)), t: q, fov: 32 }; }, 1.8);
+  }
+  private walk() { return ease(THREE.MathUtils.clamp((this.routeT - 0.9) / Math.max(4, (this.route?.userData.L ?? 1) / 6), 0, 1)); }
+  clearRoute() { if (this.route) { this.scene.remove(this.route); this.route = undefined; } }
+
+  /** A photograph of what you will see, for the ticket. */
+  snapshot(w = 900, h = 520): string {
+    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); const c = this.eyes.clone(); c.layers.mask = this.eyes.layers.mask; c.position.copy(this.eyeTo); c.fov = 47; c.aspect = w / h; c.updateProjectionMatrix(); c.lookAt(this.aimTo);
+    const r = this.renderer; const lit = [this.hall!.shell, this.hall!.seatMat, this.hall!.guestMat]; lit.forEach((m) => (m.uniforms.uHouse.value = 0.2)); r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(this.scene, c); const b = new Uint8Array(w * h * 4); r.readRenderTargetPixels(rt, 0, 0, w, h, b); r.setRenderTarget(null); rt.dispose();
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d')!; const im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0); return cv.toDataURL('image/jpeg', 0.82);
+  }
+
+  // ---- frame -------------------------------------------------------------
+  private frame = (now: number) => {
+    if (!this.running) return; requestAnimationFrame(this.frame); const raw = this.last ? (now - this.last) / 1000 : 0.016; this.last = now; this.tick(Math.min(raw, 0.05));
+    // hold a smooth frame rate: give up sharpness before smoothness
+    this.fps = damp(this.fps || 60, 1 / Math.max(raw, 0.004), 1.2, raw); this.slow = this.fps < 47 ? this.slow + raw : 0;
+    if (this.slow > 1.6 && this.pr > 1) { this.pr = Math.max(1, this.pr - 0.25); this.slow = 0; this.fps = 60; this.resize(); }
+  };
+  tick(dt: number) {
+    light.uTime.value += dt; const full = this.window.show && this.window.t >= 1 && this.window.to.w >= this.W - 1 && this.window.to.h >= this.H - 1;
+    this.projector.update(this.renderer, dt); this.halls.forEach((h) => h.group.visible && h.update(dt)); if (!full) this.town.update(dt);
+    // the lid
+    this.lidT = damp(this.lidT, this.lidTo, 2.1, dt); if (Math.abs(this.lidT - this.lidTo) < 0.002) this.lidT = this.lidTo; const f = THREE.MathUtils.clamp(1.25 - this.lidT * 1.7, 0, 1);
+    this.lid.position.y = 34 * this.lidT * this.lidT; this.lid.visible = f > 0; for (const m of this.lidMats) m.uniforms.uFade.value = f; this.glassMat.uniforms.uFade.value = f; this.lobby.visible = this.lidT > 0.001; if (!this.lidT) this.halls.forEach((h) => (h.group.visible = false));
+    // the sign wakes up one segment at a time
+    if (this.signT >= 0) { this.signT += dt; let s = 0; this.rings.forEach((r, i) => { const t = this.signT - i * 0.085; const on = t < 0 ? 0 : t < 0.1 ? 0.35 + 0.65 * Math.sin(t * 60) ** 2 : 1; (r.material as THREE.ShaderMaterial).uniforms.on.value = on; s += on * 0.045; }); this.words.forEach((w, i) => { const t = this.signT - 1.35 - i * 0.22; const on = t < 0 ? 0 : t < 0.16 ? 0.2 + 0.8 * +(Math.sin(t * 70) > 0) : 1; (w.material as THREE.ShaderMaterial).uniforms.on.value = on; s += on * 0.21; }); light.uSign.value = s; }
+    if (this.route) { this.routeT += dt; const u = this.route.userData, k = this.walk(); u.m.uniforms.k.value = k; u.dot.position.copy(u.path.getPointAt(k)); }
+    // wide camera
+    const z = this.zoom; z.k = damp(z.k, z.tk, 12, dt); z.x = damp(z.x, z.tx, 12, dt); z.z = damp(z.z, z.tz, 12, dt);
+    this.k = Math.min(1, this.k + dt / this.dur); const e = ease(this.k), g = this.goal(); this.pose.p.lerpVectors(this.from.p, g.p, e); this.pose.p.y += Math.sin(e * Math.PI) * this.arc; this.pose.t.lerpVectors(this.from.t, g.t, e); this.pose.fov = this.from.fov + (g.fov - this.from.fov) * e; if (this.k === 1 && this.done) { const d = this.done; this.done = undefined; d(); }
+    this.tilt.x = damp(this.tilt.x, this.tilt.tx, 4, dt); this.tilt.y = damp(this.tilt.y, this.tilt.ty, 4, dt);
+    const o = this.off; o.tx = this.W / 2 - (this.free.x + this.free.w / 2); o.ty = this.H / 2 - (this.free.y + this.free.h / 2); o.x = damp(o.x, o.tx, 4.5, dt); o.y = damp(o.y, o.ty, 4.5, dt);
+    const w = this.wide; w.fov = this.pose.fov; w.aspect = this.W / this.H; const rel = this.pose.p.clone().sub(this.pose.t); const amp = this.reduced ? 0 : 0.05; rel.applyAxisAngle(v3(0, 1, 0), -this.tilt.x * amp + Math.sin(light.uTime.value * 0.22) * amp * 0.22); w.position.copy(this.pose.t).add(rel); w.position.y = Math.max(1.4, w.position.y + this.tilt.y * amp * rel.length() * 0.4); w.lookAt(this.pose.t); w.setViewOffset(this.W, this.H, o.x, o.y, this.W, this.H); w.updateMatrixWorld();
+    const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear();
+    if (!full) r.render(this.scene, w);
+    // the seat's own view
+    if (this.window.show) {
+      const wd = this.window; wd.t = Math.min(1, wd.t + dt / wd.dur); const q = this.windowRect(); const l = this.look; l.yaw = damp(l.yaw, l.ty, 11, dt); l.pitch = damp(l.pitch, l.tp, 11, dt);
+      const s = this.reduced ? 60 : 8.5; this.eye.set(damp(this.eye.x, this.eyeTo.x, s, dt), damp(this.eye.y, this.eyeTo.y, s, dt), damp(this.eye.z, this.eyeTo.z, s, dt)); this.aim.lerp(this.aimTo, 1 - Math.exp(-s * dt));
+      const c = this.eyes; c.aspect = q.w / q.h; // same sense of size everywhere: about 76 degrees across, less only when the frame is tall
+      const hf = THREE.MathUtils.lerp(56, 76, THREE.MathUtils.smoothstep(c.aspect, 0.5, 1.5)); c.fov = Math.min(92, (Math.atan(Math.tan((hf * Math.PI) / 360) / c.aspect) * 360) / Math.PI) / l.zoom; c.updateProjectionMatrix();
+      c.position.copy(this.eye); const a = this.aim.clone().sub(this.eye); const yaw = Math.atan2(-a.x, -a.z) + l.yaw - this.tilt.x * 0.05, pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)) + l.pitch + this.tilt.y * 0.04; c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld();
+      r.setScissorTest(true); const y = this.H - q.y - q.h; r.setViewport(q.x, y, q.w, q.h); r.setScissor(q.x, y, q.w, q.h); r.clear(); r.render(this.scene, c); r.setScissorTest(false);
+    }
+    this.onFrame?.(dt);
+  }
+}

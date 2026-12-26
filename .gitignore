@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.db*
+*.keystore
+*.jks
+local.properties
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+__pycache__/
