@@ -10,7 +10,7 @@ SRC = os.environ.get('MH', '/tmp/century-src/mh')
 SHIRT = {0: (72, 96, 88), 1: (188, 206, 226), 3: (52, 120, 196), 4: (214, 218, 222), 7: (62, 74, 150), 9: (70, 140, 190)}   # plain shirts, BGR, in place of the printed ones
 CAST = [('abel', 1, .50, .50, 'male_casualsuit04', 'short04', 'shoes04', 'young_african_male', ('lap', 'rest')),
         ('hana', 0, .46, .45, 'female_casualsuit01', 'braid01', 'shoes02', 'young_african_female', ('corn', 'turn')),
-        ('dawit', 1, .62, .62, 'male_casualsuit05', 'short03', 'shoes01', 'middleage_african_male', ('chin', 'rest')),
+        ('dawit', 1, .62, .62, 'male_casualsuit05', 'short04', 'shoes01', 'middleage_african_male', ('chin', 'rest')),
         ('sara', 0, .48, .48, 'female_casualsuit01', 'afro01', 'shoes05', 'young_african_female', ('rest', 'chin')),
         ('yonas', 1, .47, .42, 'male_casualsuit06', 'afro01', 'shoes06', 'young_african_male', ('slouch', 'corn')),
         ('liya', 0, .58, .55, 'female_elegantsuit01', 'bob02', 'shoes03', 'middleage_african_female', ('lap', 'turn')),

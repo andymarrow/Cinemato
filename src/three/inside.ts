@@ -66,7 +66,7 @@ export function inside(name: string, o: Room): THREE.ShaderMaterial {
       vec3 house = fill(texture2D(lightMap, vLm).rgb*8.)*power(h)*clamp(1. + 1.2*top, .4, 1.7), film = texture2D(tFilm, vLm).rgb*2.*filmLight(vL, uScreen)*uOn*(9. - 5.*uHouse)*clamp(1. + 1.1*dot(n - N, L)/max(dot(N, L), .25), .45, 1.7); vec3 e = house + film; float nv = max(dot(n, V), 0.), F = pow(1. - nv, 5.);
       vec3 c = a*e; c += a*e*sheen*pow(1. - nv, 2.5)*1.6; ${rough < 1 ? `float f = mix(${(s.f ?? 0.04).toFixed(3)}, 1., F*${(1 - rough * 0.7).toFixed(2)}); vec3 R = reflect(-V, n), tint = ${(s.f ?? 0) > 0.3 ? 'a*2.2' : 'vec3(1.)'}; float seen = clamp(dot(e, vec3(.33))*2.5, 0., 1.); ${(s.f ?? 0) > 0.3 ? 'c *= .45;' : ''}
       c += tint*f*(picture(vL, R, ${rough.toFixed(2)})*1.1*step(0., dot(R, vec3(0.,0.,-1.))) + uCol0()*lamps(vL, R, ${rough.toFixed(2)})*h*12.*seen + e*.55);` : 'c += e*F*.05;'}
-      gl_FragColor = expose(c, vE); }`.replace('uCol0()', 'vec3(1.,.90,.74)') });
+      if (vCam > uTop) c *= .52; gl_FragColor = expose(c, vE); }`.replace('uCol0()', 'vec3(1.,.90,.74)') });
   }
   m.name = key; cache.set(key, m); return m;
 }
