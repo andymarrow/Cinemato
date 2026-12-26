@@ -87,12 +87,12 @@ export function mass(tex: THREE.Texture, cut: number, boxes: THREE.Vector4[], st
     fragmentShader: `#define N ${boxes.length}
       uniform sampler2D map, uFilm; uniform float uCut, uTime, uPace; uniform vec3 uTint; uniform vec4 uBox[N]; uniform float uLit[N]; varying vec2 vUv; varying vec3 vP, vN; ${TONE}
       void main(){ vec3 base = texture2D(map, vUv).rgb; bool top = vP.y > uCut - .02, ground = vN.y > .9 && vP.y < uCut - 3.3;
-        if (!top && !ground) { gl_FragColor = vec4(dither(tone(base)), 1.); return; }
+        if (!top && !ground) { gl_FragColor = vec4(dither(tone(base*mix(vec3(.8), uTint + .35, .25))), 1.); return; }
         vec3 live = textureLod(uFilm, vec2(.5), 9.).rgb; live /= max(max(live.r, max(live.g, live.b)), .02); vec3 hue = mix(uTint, live*max(uTint.r, max(uTint.g, uTint.b)), .22); // breathes a little with the picture
         float d = 60., lit = 0.; for (int i = 0; i < N; i++) { vec2 q = abs(vP.xz - uBox[i].xy) - uBox[i].zw; float e = max(length(max(q, 0.)) + min(max(q.x, q.y), 0.), 0.) + (1. - uLit[i])*30.; if (e < d) { d = e; lit = uLit[i]; } }
         float u = d/1.9 - uTime*uPace*.16, w = fwidth(d/1.9), f = abs(fract(u) - .5); float ring = smoothstep(.028 + w*1.3, .012, f)*exp(-d*.10)*smoothstep(.1, 1.2, d)*lit*clamp(.12/max(w, .001), 0., 1.);
         float pool = (exp(-d*.75)*.42 + exp(-d*.13)*.20)*lit; vec3 ink = vec3(.012, .011, .026);
-        vec3 c = top ? ink + hue*(.035 + pool) + mix(hue, vec3(1.), .3)*ring*.42 : ink + base*(.16 + hue*pool*1.4) + hue*(.02 + pool*.35) + mix(hue, vec3(1.), .3)*ring*.36;
+        vec3 c = top ? ink + hue*(.035 + pool) + mix(hue, vec3(1.), .3)*ring*.42 : ink + base*(.035 + hue*pool*.55) + hue*(.03 + pool*.55) + mix(hue, vec3(1.), .3)*ring*.36;
         gl_FragColor = vec4(dither(tone(c)), 1.); }`,
   });
 }

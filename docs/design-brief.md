@@ -41,6 +41,10 @@ colours, where the halls sit in the building, the 350 birr price (from one undat
 2. The view growing to fill the display as the lights go down.
 3. The view shrinking into the ticket.
 
+## Colour
+The film colours the building. Each one has its own hue (green, amber, red); the floor around the halls takes it on, and slow
+rings of light spread from the halls that are showing it. So colour answers "what", and the rings answer "where".
+
 ## Motion
 Camera moves ease in and out, 1.2 to 5 s. Panels, buttons and the lens move on springs and can be interrupted. Seat to seat is a glide, never a cut.
 With reduced motion on, cameras arrive at once and nothing drifts.
