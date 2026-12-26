@@ -11,9 +11,9 @@ export const DEVELOP = /* glsl */ `
   vec4 expose(vec3 c, vec3 eye){ float k = eye.z*eye.z/dot(eye, eye); c = develop(c*mix(1., k*k, .55)); float g = hash(gl_FragCoord.xy + floor(mod(uTime, 7.)*12.)) - .5; return vec4(c + g*(.016 - .010*dot(c, vec3(.33))), 1.); }`;
 /** Light as it travels in a hall: how much the picture spills, what a polished thing mirrors, and house lamps that can go out row by row. */
 export const HALL = /* glsl */ `
-  uniform vec2 uScreen; uniform vec3 uCentre; uniform vec4 uGrid; uniform vec4 uRoom; uniform float uHouse, uOn, uDusk, uTime;
+  uniform vec2 uScreen; uniform vec3 uCentre; uniform vec4 uGrid; uniform vec4 uRoom; uniform float uHouse, uOn, uDusk, uTime, uGain;
   float lit(float z){ float e = 1.15 - 1.3*uDusk; return uHouse*(1. - smoothstep(e - .15, e, z/uRoom.y)); }
-  float power(float h){ float q = h*h*h*h; return .15 + 3.*h + .7*h*h + 2.9*q*q; } // how bright the house is for each place of the dimmer: nearly dark, evening, well lit, cleaning time
+  float power(float h){ float q = h*h*h*h; return (.15 + 3.*h + .7*h*h + 2.9*q*q)*uGain; } // how bright the house is for each place of the dimmer: nearly dark, evening, well lit, cleaning time
   vec3 fill(vec3 c){ return c + vec3(.085,.082,.084)*(.25 + .75*clamp(dot(c, vec3(.33))*9., 0., 1.)); } // light that has been round the room many times
   vec3 picture(vec3 p, vec3 R, float rough){ if (R.z > -.02) return vec3(0.); float t = (.08 - p.z)/R.z, w = rough*t/uScreen.x*1.1; vec2 q = ((p + R*t).xy - uCentre.xy)/uScreen; vec2 b = vec2(w, w*2.39) + .004, e = 1. - smoothstep(vec2(.5) - b, vec2(.5) + b, abs(q));
     return textureLod(uFilm, clamp(q, vec2(-.47), vec2(.47)) + .5, log2(1. + w*900.)).rgb*e.x*e.y*uFilmGain*uOn; }
@@ -22,7 +22,7 @@ export const HALL = /* glsl */ `
 export interface Share { uHouse: { value: number }; uOn: { value: number }; uDusk: { value: number } }
 /** Where the downlights hang. Must match lamps() in blender/common.py. */
 const grid = (h: Hall) => { const d = dims(h), n = Math.max(2, Math.round((d.length - 3.6) / 3.3)), W = d.width / 2, c = W < 9 ? 2 : W < 20 ? 4 : 6; return { x: -W + d.width / c / 2, dx: d.width / c, z: 2.6 + (d.length - 3.6) / n / 2, dz: (d.length - 3.6) / n, n }; };
-export const roomUniforms = (h: Hall, s: Share) => { const d = dims(h), g = grid(h); return { uScreen: { value: new THREE.Vector2(h.screenW, h.screenW / SCREEN_RATIO) }, uCentre: { value: new THREE.Vector3(0, h.screenY + h.screenW / SCREEN_RATIO / 2, 0) }, uGrid: { value: new THREE.Vector4(g.x, g.z, g.dx, g.dz) }, uRoom: { value: new THREE.Vector4(d.width, d.length, h.height - 0.4, g.n - 1) }, uFilm: light.uFilm, uFilmGain: light.uFilmGain, uTime: light.uTime, ...s } as Record<string, THREE.IUniform>; };
+export const roomUniforms = (h: Hall, s: Share) => { const d = dims(h), g = grid(h); return { uScreen: { value: new THREE.Vector2(h.screenW, h.screenW / SCREEN_RATIO) }, uCentre: { value: new THREE.Vector3(0, h.screenY + h.screenW / SCREEN_RATIO / 2, 0) }, uGrid: { value: new THREE.Vector4(g.x, g.z, g.dx, g.dz) }, uRoom: { value: new THREE.Vector4(d.width, d.length, h.height - 0.4, g.n - 1) }, uFilm: light.uFilm, uFilmGain: light.uFilmGain, uTime: light.uTime, uGain: { value: h.gain ?? 1 }, ...s } as Record<string, THREE.IUniform>; };
 
 /** Turns a grey height sheet into bumps (red, green) and height (blue), once, on the graphics chip. */
 export function relief(r: THREE.WebGLRenderer, t: THREE.Texture, aniso: number, had?: THREE.WebGLRenderTarget) {

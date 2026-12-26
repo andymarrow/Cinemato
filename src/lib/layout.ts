@@ -5,7 +5,7 @@ export type HallId = string;
 export interface Hall {
   id: HallId; /** The number on the door. */ no: string; blocks: number[]; rows: number; pitch: number; rowDepth: number; aisle: number; firstRow: number; curve: number; screenW: number; screenY: number; height: number; rearWalk: number;
   /** Middle of the hall, and how far behind the front halls it lies. */ x: number; set: number; /** Passage that leads to a hall further back. */ via?: number; /** Steepest step between rows. */ rake?: number; price?: number;
-  look: Record<string, string>; /** Fabric, shell, metal, headrest. */ seat: string[]; /** How the walls are dressed, and which chair stands here. */ style: string; chair: 'modern' | 'shell' | 'club' | 'recliner'; cinema: CinemaId; /** Height of the cinema floor. */ lv: number;
+  look: Record<string, string>; /** Fabric, shell, metal, headrest. */ seat: string[]; /** How the walls are dressed, and which chair stands here. */ style: string; chair: 'modern' | 'shell' | 'club' | 'recliner'; /** Lamp strength, for rooms that swallow light. */ gain?: number; cinema: CinemaId; /** Height of the cinema floor. */ lv: number;
 }
 export interface Cinema {
   id: CinemaId; name: string; am: string; short?: string; area: string; areaAm: string; at: number[]; half: number; back: number; lv: number; top: number; /** Half the width and the height of the front. */ face: number[]; front: number[][]; /** What the camera frames from the street: width, height, middle. */ shot: number[]; /** Side walls: where, from, to, height. */ sides: number[][]; /** Their colour. */ render: string; /** Colours of the entrance floor. */ lounge: Record<string, string>;
