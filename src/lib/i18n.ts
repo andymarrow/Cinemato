@@ -25,12 +25,12 @@ export const t = () => words[lang];
 
 // ---- life: from choosing a seat to the evening itself -----------------------
 const enLife = {
-  sitDown: 'Sit down', sitHere: 'Sit here', again: 'Again', preview: 'Preview', noSeat: 'No seat is kept', make: 'Make a preview ticket', samplePrice: 'Sample price', upTo: (n: number) => `Up to ${n} together here`, sold: 'Every seat is taken', withPhone: 'Pay at the counter with this number',
+  sitDown: 'Sit down', inside: 'Look inside', sitHere: 'Sit here', again: 'Again', preview: 'Preview', noSeat: 'No seat is kept', make: 'Make a preview ticket', samplePrice: 'Sample price', upTo: (n: number) => `Up to ${n} together here`, sold: 'Every seat is taken', withPhone: 'Pay at the counter with this number',
   ask: 'Come sit with me', mySeat: (s: string) => `Seat ${s}`, mySeats: (s: string) => `Seats ${s}`, beside: 'Beside your friend', near: 'Close to your friend', friend: 'Your friend', late: 'That time has passed. This is the next one.', gone: 'That showing is no longer on.', saved: 'Picture saved, words copied', share: 'Share', way: 'Along the way', today: 'Today',
   calendar: 'Add to calendar', remind: 'Remind me', directions: 'Directions', bellOn: 'We will remind you an hour and a half before', bellOff: 'Reminder off', bellNo: 'Allow notifications in your phone settings', soon: (film: string) => `${film} in an hour and a half`, evenings: 'Your evenings', previews: 'Previews', keep: 'An evening to remember', and: ', ',
 };
 const amLife: typeof enLife = {
-  sitDown: 'ይቀመጡ', sitHere: 'እዚህ ይቀመጡ', again: 'እንደገና', preview: 'ሙከራ', noSeat: 'ወንበር አይያዝም', make: 'የሙከራ ቲኬት ያዘጋጁ', samplePrice: 'የናሙና ዋጋ', upTo: (n) => `እዚህ አንድ ላይ እስከ ${n} ሰው`, sold: 'ሁሉም ወንበሮች ተይዘዋል', withPhone: 'በዚህ ስልክ ቁጥር በቲኬት ቢሮ ይክፈሉ',
+  sitDown: 'ይቀመጡ', inside: 'ውስጡን ይመልከቱ', sitHere: 'እዚህ ይቀመጡ', again: 'እንደገና', preview: 'ሙከራ', noSeat: 'ወንበር አይያዝም', make: 'የሙከራ ቲኬት ያዘጋጁ', samplePrice: 'የናሙና ዋጋ', upTo: (n) => `እዚህ አንድ ላይ እስከ ${n} ሰው`, sold: 'ሁሉም ወንበሮች ተይዘዋል', withPhone: 'በዚህ ስልክ ቁጥር በቲኬት ቢሮ ይክፈሉ',
   ask: 'አብረን እንቀመጥ', mySeat: (s) => `ወንበር ${s}`, mySeats: (s) => `ወንበሮች ${s}`, beside: 'ከጓደኛዎ አጠገብ', near: 'ከጓደኛዎ ቅርብ', friend: 'ጓደኛዎ', late: 'ያ ሰዓት አልፏል። ቀጣዩ ይህ ነው።', gone: 'ያ ፊልም በዚያ ሰዓት አይታይም።', saved: 'ሥዕሉ ተቀምጧል፣ ጽሑፉ ተቀድቷል', share: 'ያጋሩ', way: 'በመንገዱ ላይ', today: 'ዛሬ',
   calendar: 'ወደ ቀን መቁጠሪያ ያስገቡ', remind: 'ያስታውሱኝ', directions: 'አቅጣጫ', bellOn: 'ከአንድ ሰዓት ተኩል በፊት እናስታውስዎታለን', bellOff: 'ማስታወሻው ቀርቷል', bellNo: 'በስልክዎ ቅንብሮች ማሳወቂያ ይፍቀዱ', soon: (film) => `${film} ከአንድ ሰዓት ተኩል በኋላ`, evenings: 'ምሽቶችዎ', previews: 'ሙከራዎች', keep: 'የሚታወስ ምሽት', and: '፣ ',
 };
