@@ -97,7 +97,7 @@ for r in roads:      # street lamps, on both sides of big roads
 lamps = [p for p in lamps if math.hypot(*p) < 640]
 for x, z in lamps: q = P([(x, z)])[0] / 16; cv2.circle(gl, (int(q[0]), int(q[1])), 5, 1., -1, cv2.LINE_AA)
 glow = cv2.GaussianBlur(gl, (0, 0), 4) * 1.5 + cv2.GaussianBlur(gl, (0, 0), 13) * 3.2     # light of the lamps goes into the fourth channel, upside down, and is added in the app when they are on
-c = np.clip(im, 0, 1); c = np.where(c <= .0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 1e-6), 1 / 2.4) - .055); cv2.imwrite(f'{OUT}/town.webp', np.dstack([c * 255, 255 - np.clip(glow, 0, 1) * 200]).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 80])
+c = np.clip(im, 0, 1); c = np.where(c <= .0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 1e-6), 1 / 2.4) - .055); cv2.imwrite(f'{OUT}/town.webp', np.dstack([c * 255, 255 - np.clip(glow, 0, 1) * 200]).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 66])
 # ---- skyline: angle above the horizon by direction, 0 = away from the street (behind the mall), turning towards +x
 H, D = np.load(f'{SRC}/horizon.npy'); sky = []
 for i in range(360):
