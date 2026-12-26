@@ -38,3 +38,10 @@ export const tl = () => (lang === 'am' ? amLife : enLife);
 // one polite voice throughout
 Object.assign(am, { go: 'ይቀጥሉ', take: 'ይህን ወንበር ይያዙ', takeN: 'እነዚህን ወንበሮች ይያዙ', way: 'መንገዱን ያሳዩኝ', done: 'ይጨርሱ', retry: 'እንደገና ይሞክሩ' }); am.a.back = 'ይመለሱ';
 // ---- end of life ------------------------------------------------------------
+
+// ---- city: the opening, the city, the street and the programme --------------
+const enCity = { seven: 'Seven cinemas', place: 'Addis Ababa', all: 'All cinemas', visit: 'Visit', turn: 'Turn', films: 'Films', city: 'City', directions: 'Directions', ticket: 'Show the ticket', begun: 'It has begun', full: (n: number) => `${n}% full` };
+const amCity: typeof enCity = { seven: 'ሰባት ሲኒማ ቤቶች', place: 'አዲስ አበባ', all: 'ሁሉም ሲኒማ ቤቶች', visit: 'ይጎብኙ', turn: 'ያዙሩ', films: 'ፊልሞች', city: 'ከተማው', directions: 'አቅጣጫ', ticket: 'ቲኬቱን ያሳዩ', begun: 'ተጀምሯል', full: (n) => `${n}% ተይዟል` };
+/** Words for these screens. */
+export const tc = () => (lang === 'am' ? amCity : enCity);
+// ---- end of city ------------------------------------------------------------
