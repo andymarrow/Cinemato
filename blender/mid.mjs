@@ -30,7 +30,7 @@ function write(name, { A, I }) {
   for (const [s, a] of Object.entries(A)) { const f = new Float32Array(n * a.n); to.forEach((t, v) => { if (t >= 0) f.set(a.f.subarray(v * a.n, v * a.n + a.n), t * a.n); }); p.setAttribute(s, out.createAccessor().setType(['SCALAR', 'VEC2', 'VEC3', 'VEC4'][a.n - 1]).setArray(f).setBuffer(buffer)); }
   scene.addChild(out.createNode(name).setMesh(out.createMesh(name).addPrimitive(p))); return I.length / 3;
 }
-for (const [file, which, name, make] of [['props', /^seat$/, () => 'seatmid', (m) => fewer(m, 1200, 0.04)], ['people', /^sit(\d+)$/, (k) => 'sitmid' + k, (m) => fewer(m, 1500)], ['trees', /^tree(\d+)$/, (k) => 'treefar' + k, (m) => tree(m, 560)]]) {
+for (const [file, which, name, make] of [['props', /^seat$/, () => 'seatmid', (m) => fewer(m, 1700, 0.02)], ['people', /^sit(\d+)$/, (k) => 'sitmid' + k, (m) => fewer(m, 1500)], ['trees', /^tree(\d+)$/, (k) => 'treefar' + k, (m) => tree(m, 560)]]) {
   const d = await io.read(`${dir}${file}.glb`); for (const n of d.getRoot().listNodes()) { const m = n.getMesh() && which.exec(n.getName()); if (!m) continue; const a = read(n), was = a.I.length / 3; console.log(n.getName(), was, '->', write(name(m[1]), make(a))); }
 }
 await out.transform(unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'high' })); await io.write(`${dir}light.glb`, out);
