@@ -5,7 +5,7 @@ import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').pa
 import mall as K
 from mall import *
 C = HERE; BX, BZ, LV, TOP = C['half'], C['back'], C['lv'], C['top']; CUT = LV + 3.4; ZL = -12.
-K.COL.update(stucco='#eadfc6', granite='#6d6a68', tealp='#4f9a8c', terra='#a8573c', gold='#c9a13b', grass='#4c6b3a'); K.EMIT.update(led=('#c9b0ff', 2.4), board=('#cfe0ff', 3.2), sign=('#ffd9b0', 3))
+K.COL.update(winb='#26323c', wind2='#1c2024', acpg='#a9b0b6', rend='#dcd8cc', tan='#b98a56', stucco='#eadfc6', granite='#6d6a68', tealp='#4f9a8c', terra='#a8573c', gold='#c9a13b', grass='#4c6b3a'); K.EMIT.update(led=('#c9b0ff', 2.4), board=('#cfe0ff', 3.2))
 R_ = random.Random(5); parts = {k: Mesh() for k in ('mall', 'lid', 'lobby', 'site', 'glass', 'led', 'led_low', 'board')}; S = lambda y: parts['mall'] if y < LV - .01 else parts['lid']
 place = dict(dolls=[], plants=[], up=[], out=[])
 def split(y0, y1): return [(y0, y1)] if y1 <= LV or y0 >= LV else [(y0, LV), (LV, y1)]
@@ -32,6 +32,10 @@ def even(p, step):
     out = [p[0]]
     for a, b in zip(p, p[1:]): n = max(1, round(math.hypot(b[0] - a[0], b[1] - a[1]) / step)); out += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(1, n + 1)]
     return out
+PANE = dict(glassb='winb', dark='wind2', louvb='wind2')
+def panes(p, y0, y1, mm, n=2, m=None):
+    """Glass along a line with rooms behind it: n panes make one room, a floor is as high as the strip."""
+    for i in range(len(p) - 1): (ax, az), (bx_, bz) = p[i], p[i+1]; (m or S(y0)).poly([(ax, y0, az), (bx_, y0, bz), (bx_, y1, bz), (ax, y1, az)], M[mm], [(i / n, y0 * 3 // 1), ((i + 1) / n - .0002, y0 * 3 // 1), ((i + 1) / n - .0002, y0 * 3 // 1 + .999), (i / n, y0 * 3 // 1 + .999)])
 def curtain(p, y0, y1, fh, bay=1.6, spandrel='white', sp=.7, frame='metal', lit=.2, pane='glassb', depth=.12, sub=0):
     """Glass skin along a line: a solid band at every floor, panes that are dark or lit, thin frames."""
     p = even(p, bay); n = max(1, round((y1 - y0) / fh)); fh = (y1 - y0) / n; o = off(p, .07)
@@ -39,7 +43,8 @@ def curtain(p, y0, y1, fh, bay=1.6, spandrel='white', sp=.7, frame='metal', lit=
         a = y0 + f * fh; b = a + fh
         if spandrel: band(p, a, a + sp, depth, spandrel)
         for i in range(len(p) - 1):
-            u = R_.random(); mm = 'tw' if u < lit else 'tc' if u < lit * 1.3 else pane; wall([p[i], p[i+1]], a + (sp if spandrel else 0), b, mm)
+            pass
+        for q0, q1 in split(a + (sp if spandrel else 0), b): panes(p, q0, q1, PANE.get(pane, pane))
         for i in range(0, len(o)): x, z = o[i]; S(a).box(x - .035, x + .035, a, b, z - .08, z, M[frame], 'tbk')
         for j in range(sub): y = a + sp + (fh - sp) * (j + 1) / (sub + 1); wall(off(p, .05), y - .03, y + .03, frame)
 def slabs(p, y0, y1, fh, d, mm='white', t=.45):
@@ -62,7 +67,7 @@ def entrance(x0, x1, h, z0=0., d=13.5, stairs=True, wallc='shopw', floor='stone'
     m.poly([(x0, .02, z0 + .3), (x1, .02, z0 + .3), (x1, .02, z1), (x0, .02, z1)], M[floor]); m.poly([(x0, h, z1), (x1, h, z1), (x1, h, z0), (x0, h, z0)], M['shopw']); m.poly([(x0, 0, z1), (x1, 0, z1), (x1, h, z1), (x0, h, z1)], M[wallc]); m.poly([(x0, 0, z0), (x0, 0, z1), (x0, h, z1), (x0, h, z0)], M[wallc]); m.poly([(x1, 0, z1), (x1, 0, z0), (x1, h, z0), (x1, h, z1)], M[wallc])
     for i in range(max(2, int(w / 3))): xx = x0 + (i + .5) * w / max(2, int(w / 3)); [m.poly([(xx - .8, h - .01, z - .12), (xx + .8, h - .01, z - .12), (xx + .8, h - .01, z + .12), (xx - .8, h - .01, z + .12)], M['warm']) for z in (z0 - 1.6, z0 - 4.6, z0 - 8.6)]
     if stairs: c = (x0 + x1) / 2; [escalator(m, c + s * 1.1, 0, min(h - .2, 5.1), z0 - 4.6, 8.2) for s in (-1, 1)]
-    for i in range(max(1, int(w / 6))): xx = x0 + 1.6 + i * (w - 3.2) / max(1, int(w / 6) - 1 or 1); m.box(xx - .6, xx + .6, .8, 2.7, z1, z1 + .08, M['black'], 'k'); m.box(xx - .53, xx + .53, .87, 2.63, z1 + .08, z1 + .09, M[['menu', 'screen', 'redl'][i % 3]], 'k')
+    for i in range(max(1, int(w / 6))): xx = x0 + 1.6 + i * (w - 3.2) / max(1, int(w / 6) - 1 or 1); m.box(xx - .6, xx + .6, .8, 2.7, z1, z1 + .08, M['black'], 'k'); K.poster(m, xx - .53, xx + .53, .87, 2.63, z1 + .09)
     m.box(x0 + .8, x0 + 3.8, 0, 1.05, z0 - 4.9, z0 - 4.1, M['wood'], 'b'); m.box(x0 + .7, x0 + 3.9, 1.05, 1.1, z0 - 5, z0 - 4, M['stone'])
     if doors:
         n = max(3, round(w / 2.4))
@@ -76,6 +81,7 @@ def shops(x0, x1, y, h, n, kinds, z=0., dep=7.4, frame='metal', dolls=True):
         a = x0 + i * w; k = kinds[i % len(kinds)]; T = Mesh(); shop(T, a, a + w, y, h, dep, k, r); m.f += [[v + len(m.v) for v in f] for f in T.f]; m.fm += [m.mi(T.mats[j]) for j in T.fm]; m.v += [q + Vector((0, -z, 0)) for q in T.v]; m.uv += T.uv
         for j in range(3): xx = a + j * w / 3; m.box(xx - (.12 if j == 0 else .03), xx + (.12 if j == 0 else .03), y, y + h, z - .14, z + (.14 if j == 0 else .03), M['white' if j == 0 else frame], 'tb')
         if dolls and k == 'fashion': place['dolls'] += [[round(a + w * q, 2), round(y + .1, 2), round(z - 1.25, 2), round(r.uniform(-.4, .4), 2)] for q in (.24, .32, .70)]
+    for i in range(n): a = x0 + i * w; K.fascia(m, a + .16, a + w - .16, y + h * .765, y + h * .985, z + .09)
     m.box(x0, x1, y + h * .74 - .03, y + h * .74 + .03, z - .12, z + .03, M[frame]); g.poly([(x0, y, z - .05), (x1, y, z - .05), (x1, y + h, z - .05), (x0, y + h, z - .05)], mat('glassm', '#223344'))
 
 def lobby():
@@ -122,41 +128,47 @@ def lobby():
 def gast():
     """A tall black glass tower dressed in vertical lines of light, a screen low on its face, a blank white flank behind."""
     global DOOR; DOOR = 5.; x0, x1 = -14.5, 9.6; E = [(9.6, 1.2), (14.5, 1.2), (14.5, -9.)]
-    curtain([(x0, .4), (x1, .4)], 9.2, 47, 3.78, 1.5, 'louvb', .5, 'dark', .10, 'black'); curtain(E, 9.2, 50, 3.4, 1.5, 'dark', .35, 'dark', .30, 'glassb')
+    curtain([(x0, .4), (x1, .4)], 9.2, 47, 3.78, 1.61, 'louvb', .5, 'dark', .10, 'wing'); curtain(E, 9.2, 50, 3.4, 1.6, 'dark', .35, 'dark', .30, 'wing')
     for i in range(31):     # the light lines and the dark fins that carry them
-        x = x0 + .3 + i * (x1 - x0 - .6) / 30; bx(x - .09, x + .09, 9.0, 48.2, .4, 1.25, 'louvb', 'tbk'); [light(a, b).poly([(x - .10, a, 1.27), (x + .10, a, 1.27), (x + .10, b, 1.27), (x - .10, b, 1.27)], M['led']) for a, b in split(9.2, 48.)]
+        x = x0 + .3 + i * (x1 - x0 - .6) / 30; bx(x - .10, x + .10, 9.0, 48.2, .4, 1.25, 'acpg', 'tbk'); [light(a, b).poly([(x - .10, a, 1.27), (x + .10, a, 1.27), (x + .10, b, 1.27), (x - .10, b, 1.27)], M['led']) for a, b in split(9.2, 48.)]
     for j in range(24): y = 10.2 + j * 1.65; light(y).poly([(9.75, y, 1.36), (14.5, y, 1.36), (14.5, y + .10, 1.36), (9.75, y + .10, 1.36)], M['led']); light(y).poly([(14.66, y, 1.2), (14.66, y, -8.8), (14.66, y + .10, -8.8), (14.66, y + .10, 1.2)], M['led'])
     bx(x0 - .1, x1 + .1, 47.6, 48.6, -.4, 1.4, 'dark'); bx(9.5, 14.7, 50, 50.8, -9, 1.4, 'dark'); plate(-3.2, 8.2, 14.7, 20.1, 1.95); bx(-14.5, 14.5, 13.9, 13.96, -.3, 1.2, 'dark')
+    c = (12.1, 56.5, -3.9); Q = [(9.5, 50.8, 1.4), (14.7, 50.8, 1.4), (14.7, 50.8, -9), (9.5, 50.8, -9)]; [parts['lid'].poly([Q[i], Q[(i + 1) % 4], c], M['acpg']) for i in range(4)]; parts['lid'].cyl(12.1, -3.9, 56, 62, .09, M['metal'], 8, .03)     # pointed cap over the cut corner, with its mast
+    for a, b, y in ((x0, x1, 48.66), (9.5, 14.7, 50.86)): parts['led'].poly([(a, y, 1.42), (b, y, 1.42), (b, y + .16, 1.42), (a, y + .16, 1.42)], M['led'])
     bx(-14.5, 14.5, 7.6, 9.2, -.3, 2.6, 'panel'); bx(-14.5, 14.5, 7.45, 7.6, 2.2, 2.5, 'cove')
     for x in (-14.1, -5.4, 5.4, 14.1): bx(x - .4, x + .4, 0, 7.6, 1.2, 2.1, 'panel', 'tb')
     entrance(-5., 5., 7.4, 0, 13.5); shops(-13.7, -5.8, .02, 3.6, 2, ['cafe', 'tech']); shops(5.8, 13.7, .02, 3.6, 2, ['fashion', 'books']); shops(-13.7, -5.8, 4.0, 3.4, 2, ['fashion', 'home']); shops(5.8, 13.7, 4.0, 3.4, 2, ['cafe', 'fashion'])
     for s in (-1, 1): bx(s * 5.8, s * 13.7, 3.62, 4.0, -.5, .3, 'white')
-    for k in range(9): y = 12 + k * 3.8; bx(-14.62, -14.5, y, y + 1.5, -44, -20, 'glassb')         # green-blue bands on the flank
+    for k in range(9): y = 12 + k * 3.8; panes(even([(-14.62, -44), (-14.62, -20)], 1.5), y, y + 1.5, 'wing')         # green-blue bands on the flank
     bx(-8, 6, 50, 53, -20, -8, 'white', 'b'); return [('GAST', 'latin', 3.3, -9.3, 49.1, .9, '#ffffff'), ('CINEMA', 'latin', 1.05, 0, 8.02, 2.62, '#7dff9e')]
 def garad():
     """Four open white floors as a base, a round tower of blue glass with silver bands on it, and a second block of balconies."""
-    global DOOR; DOOR = 7.; f = 4.25; base = [(-48., -26.)] + arc(-36, -12, 12, 14.4, -90, 0, 8)[0:] + [(48., 2.4)]; slabs(base, 0.25, 17, f, .9, 'white', .5)
+    global DOOR; DOOR = 7.; f = 4.25; base = [(-48., -26.)] + arc(-36, -12, 12, 14.4, -90, 0, 8)[0:] + [(48., 2.4)]; slabs(base, 0.25, 17, f, .9, 'rend', .5)
     for k, (y, kinds) in enumerate(((.5, ['fashion', 'cafe', 'tech']), (4.75, ['cafe', 'fashion', 'home']), (9.0, ['books', 'cafe', 'fashion']))):
         shops(-34, -8, y, 3.4, 3, kinds, 1.6); shops(8, 46, y, 3.4, 4, kinds[::-1], 1.6)
     curtain(base[:9], .5, 17, f, 1.5, None, 0, 'metal', .34); curtain([(-36, 1.6), (46, 1.6)], 13.2, 16.7, 3.5, 1.5, None, 0, 'metal', .3); curtain([(-8, 1.6), (8, 1.6)], 7.2, 13.2, 3, 1.6, 'white', .5, 'metal', .3)
     for x in list(np.arange(-34, 47, 8.)): bx(x - .35, x + .35, 0, 17, 1.7, 2.9, 'slab', 'tb')
-    bow = arc(-14, -14, 24, 17.5, -100, 62, 26); curtain(bow, 17.3, 50, 3.6, 1.7, 'slab', .95, 'metal', .16); band(bow, 50, 51.3, .5, 'slab', 1.2)
-    bx(7.3, 10.2, 17, 51.8, -24, 1.4, 'terra')
+    bow = arc(-14, -14, 24, 17.5, -100, 62, 26); curtain(bow, 17.3, 50, 3.6, 1.7, 'acpg', .95, 'metal', .16); band(bow, 50, 51.5, .5, 'tan', 1.2)
+    bx(7.3, 10.2, 17, 51.8, -24, 1.4, 'tan')
     for k in range(8):
-        y = 17.6 + k * 3.4; bx(10.2, 20, y, y + .3, -6, 1.5, 'white'); bx(10.2, 20, y + .3, y + 1.15, 1.35, 1.45, 'glassb'); wall([(10.2, -1.2), (20, -1.2)], y + .3, y + 3.4, 'tw' if k % 3 == 1 else 'glassb')
-    bx(10.2, 20, 44.8, 46, -20, 1.5, 'white'); curtain([(20, .6), (40, .6), (40, -20)], 17.3, 41, 3.4, 1.7, 'slab', .8, 'metal', .16); bx(20, 40.4, 41, 42.2, -20, .9, 'slab')
+        y = 17.6 + k * 3.4; bx(10.2, 20, y, y + .3, -6, 1.5, 'white'); bx(10.2, 20, y + .3, y + 1.15, 1.35, 1.45, 'glassb'); panes(even([(10.2, -1.2), (20, -1.2)], 1.63), y + .3, y + 3.4, 'winb', 2)
+    bx(10.2, 20, 44.8, 46, -20, 1.5, 'white'); curtain([(20, .6), (40, .6), (40, -20)], 17.3, 41, 3.4, 1.7, 'acpg', .8, 'metal', .16); bx(20, 40.4, 41, 42.2, -20, .9, 'slab')
     cap(bow, 50.6, -30); bx(-37.6, 7.4, 17, 50.6, -30, -29.7, 'slab', 'tbf'); bx(-37.9, -37.6, 17, 50.6, -30, -12, 'slab', 'tb'); bx(7.4, 40, 17, 42, -20.3, -20, 'slab', 'tbf')
-    for x in (-9.5, 9.5): bx(x - .35, x + .35, 0, 17.6, 3.6, 4.3, 'metal', 'b')
+    for x in (-10.4, 10.4):      # tall columns in bands of copper and silver
+        for k in range(12): (parts['mall']).cyl(x, 3.95, k * 1.43, k * 1.43 + 1.43, .42, M['tan' if k % 2 else 'metal'], 20, cap=k == 11)
+    for k in (1, 2, 3):          # railings and plants along the open floors
+        y = .25 + k * 4.25 + .25
+        for a, b in zip(base[8:], base[9:]): bx(a[0], b[0], y + .95, y + 1.0, 3.05, 3.1, 'metal'); [bx(x - .02, x + .02, y, y + .95, 3.05, 3.09, 'metal', 'tb') for x in np.arange(a[0], b[0], 1.6)]; [place['plants'].append([round(x, 1), round(y, 2), 2.6]) for x in np.arange(a[0] + 3 + k, b[0], 17)] if y < LV else None
     plate(-9.6, 9.6, 9.2, 17.0, 4.4); entrance(-7, 7, 6.6, 1.6, 15); bx(-8, 8, 6.6, 7.3, 1.6, 4.4, 'panel'); return [('GARAD', 'latin', 2.5, -14, 51.6, 3.9, '#ffffff'), ('Multi Cinema', 'latin', 1.2, 0, 7.45, 4.45, '#ffd36b')]
 def alem():
     """White stone frames on both sides, a round shaft of blue glass between them, shops and the cinema door below."""
     global DOOR; DOOR = 4.6; drum = arc(0, -9, 11.5, 11.2, -76, 76, 20)
-    curtain(drum, 13.4, 44, 3.4, 1.5, 'metal', .4, 'metal', .15); band(drum, 44, 45.4, .6, 'white', 1.4); band(arc(0, -9, 9.5, 9.2, -90, 90, 16), 45.4, 49, 0, 'glassb'); band(arc(0, -9, 9.5, 9.2, -90, 90, 16), 49, 49.5, .5, 'white', 1); cap(arc(0, -9, 9.5, 9.2, -90, 90, 16), 49.4, -10); cap(drum, 45.3, -10)
+    curtain(drum, 13.4, 44, 3.4, 1.5, 'metal', .4, 'metal', .15); band(drum, 44, 45.4, .6, 'white', 1.4); band(arc(0, -9, 9.5, 9.2, -90, 90, 16), 45.4, 49, 0, 'louvb'); band(arc(0, -9, 9.5, 9.2, -90, 90, 16), 49, 49.5, .5, 'white', 1); cap(arc(0, -9, 9.5, 9.2, -90, 90, 16), 49.4, -10); cap(drum, 45.3, -10)
     for s in (-1, 1):
-        a, b = s * 10.6, s * 17.6; bx(a, b, 9.2, 40, -16, -.3, 'stone', 'b')
-        for k in range(8): y = 11 + k * 3.55; bx(s * 11.7, s * 16.5, y, y + 2.3, -.3, -.22, 'glassb' if (k + (s > 0)) % 4 else 'tw', 'k'); bx(s * 11.5, s * 16.7, y - .2, y, -.3, .05, 'white'); bx(s * 14.05, s * 14.15, y, y + 2.3, -.22, -.16, 'white', 'k')
+        a, b = s * 10.6, s * 17.6; bx(a, b, 9.2, 40, -16, -.3, 'rend', 'b')
+        for k in range(8): y = 11 + k * 3.55; panes(sorted([(s * 11.7, -.2), (s * 14.1, -.2), (s * 16.5, -.2)]), y, y + 2.3, 'winb', 2); bx(s * 11.5, s * 16.7, y - .2, y, -.3, .05, 'white'); bx(s * 14.05, s * 14.15, y, y + 2.3, -.22, -.16, 'white', 'k')
         bx(a - s * .3, b, 40, 41.2, -16, .3, 'white')
-    bx(-17.6, 17.6, 9.2, 13.4, -.6, .5, 'stone'); [bx(x - 1.0, x + 1.0, 10.1, 12.6, .5, .56, 'glassb', 'k') for x in np.arange(-15.6, 16, 2.6) if abs(x) > 8]
+    bx(-17.6, 17.6, 9.2, 13.4, -.6, .5, 'rend'); [panes([(x - 1.0, .56), (x + 1.0, .56)], 10.1, 12.6, 'winb', 1) for x in np.arange(-15.6, 16, 2.6) if abs(x) > 8]
     bx(-17.6, 17.6, 4.3, 5.1, -.4, 1.6, 'white'); bx(-17.6, 17.6, 8.6, 9.2, -.4, .5, 'white'); shops(-17.2, -4.9, .02, 4.2, 3, ['cafe', 'fashion', 'tech']); shops(4.9, 17.2, .02, 4.2, 3, ['books', 'fashion', 'cafe']); shops(-17.2, 17.2, 5.1, 3.5, 7, ['fashion', 'cafe', 'home', 'tech'])
     entrance(-4.6, 4.6, 4.2, 0, 12, stairs=False); bx(-7.6, 7.6, 4.35, 4.75, 0, 4.2, 'black'); bx(-7.4, 7.4, 4.30, 4.35, 3.6, 4.0, 'cove')
     for i in range(10): parts['mall'].poly([(-6.6 + i * 1.42 - .15, 4.34, 1.6), (-6.6 + i * 1.42 + .15, 4.34, 1.6), (-6.6 + i * 1.42 + .15, 4.34, 1.9), (-6.6 + i * 1.42 - .15, 4.34, 1.9)], M['lamp'])
@@ -170,11 +182,13 @@ def addis():
     for y in np.arange(9, 56, 3.3): bx(-7.02, 7.02, y, y + .05, 3.4, 3.42, 'slab', 'k')
     left = arc(-20.5, -14, 13.5, 16.4, -90, 0, 14) + [(-7, 2.4)]
     for k in range(9):
-        y = 5.2 + k * 3.7; band(left, y, y + 1.35, .5, 'panel', .4); wall(left, y + 1.35, y + 3.7, 'black'); wall(off(left, .06), y + 1.9, y + 2.0, 'metal'); wall(off(left, .06), y + 2.9, y + 3.0, 'metal')
+        y = 5.2 + k * 3.7; band(left, y, y + 1.35, .5, 'panel', .4); panes(even(left, 1.6), y + 1.35, y + 3.7, 'wind2', 3); wall(off(left, .06), y + 1.9, y + 2.0, 'metal'); wall(off(left, .06), y + 2.9, y + 3.0, 'metal')
         for i, (a, b) in enumerate(zip(even(left, 1.25), even(left, 1.25)[1:])):      # rows of small square lights in the white bands
             o = off([a, b], .53); c = [(o[0][0] * .7 + o[1][0] * .3, o[0][1] * .7 + o[1][1] * .3), (o[0][0] * .3 + o[1][0] * .7, o[0][1] * .3 + o[1][1] * .7)]; wall(c, y + .45, y + .9, 'tw' if R_.random() < .22 else 'dark')
     band(left, 38.5, 39.8, .8, 'panel', 3); curtain(left, .1, 5.2, 5.1, 1.7, None, 0, 'metal', .5)
     bx(7, 34, 11, 40, -14, 1.2, 'panel', 'b'); curtain([(7, 1.4), (34, 1.4)], 24.5, 36.5, 4, 1.7, 'panel', .8, 'metal', .2); [bx(7, 34, y, y + .05, 1.2, 1.22, 'slab', 'k') for y in np.arange(12.6, 24, 1.6)]
+    for z in (-3, -11): [bx(x - .25, x + .25, 40, 50, z - .25, z + .25, 'white') for x in (12, 20, 28)]; [bx(11.75, 28.25, y, y + .5, z - .25, z + .25, 'white') for y in (45, 49.5)]     # the open frame on its roof
+    for x in (12, 20, 28): bx(x - .2, x + .2, 49.5, 49.95, -11, -3, 'white')
     plate(10.5, 30.5, 13.6, 22.0, 1.9); curtain([(7, .6), (34, .6)], 5.4, 11, 2.8, 1.8, 'panel', .4, 'metal', .3); curtain([(20, .6), (34, .6)], .1, 5.4, 5.3, 1.8, None, 0, 'metal', .5)
     m = parts['mall']; entrance(-6.6, 6.6, 6.2, 3.42, 16); bx(-9.6, 9.6, 6.3, 7.3, 1, 8.2, 'panel'); bx(-9.3, 9.3, 6.25, 6.3, 7.6, 8.0, 'cove'); [parts['mall'].cyl(x, 7.4, 0, 6.3, .32, M['panel'], 24, cap=False) for x in (-8.6, 8.6)]
     shops(7.4, 19.6, .05, 4.8, 3, ['cafe', 'books', 'fashion'], .9); cap(left, 39.7, -16)
@@ -190,7 +204,7 @@ def ambassador():
     entrance(-12.6, 12.6, 4.2, 0, 11.5, stairs=False, wallc='cream', frame='brass')
     for s in (-1, 1):
         bx(s * 12.9, s * 21, 0, 5.0, -1, -.1, 'granite', 'k')
-        for k in range(3): x = s * (14.4 + k * 2.5); bx(x - .85, x + .85, 1.0, 3.6, -.1, .02, 'black', 'k'); bx(x - .76, x + .76, 1.1, 3.5, .02, .03, ['menu', 'redl', 'screen'][k], 'k')
+        for k in range(3): x = s * (14.4 + k * 2.5); bx(x - .85, x + .85, 1.0, 3.6, -.1, .02, 'black', 'k'); K.poster(m, x - .76, x + .76, 1.1, 3.5, .03)
     bx(18.2, 19.4, 5.2, 21.5, .2, 3.6, 'black'); [m.box(-9.6 - i * .35, 9.6 + i * .35, .0, .32 - i * .16, 0, 1.0 + i * .4, M['stone'], 'b') for i in range(2)]
     return [('AMBASSADOR', 'latin', 1.5, 0, 4.95, 6.2, '#ff4a40'), ('CINEMA', 'blade', 1.35, 18.8, 19.7, 3.72, '#ff4a40')]
 def ethiopia():
@@ -205,7 +219,7 @@ def ethiopia():
             x = s * (11.4 + i * 3.2); w = 1.15; bx(x - .0 - 1.6, x - w, 0, 5.4, -1.4, .3, 'stucco', 'k'); bx(x + w, x + 1.6, 0, 5.4, -1.4, .3, 'stucco', 'k'); n = 10
             for k in range(n):
                 a, b = math.pi * k / n, math.pi * (k + 1) / n; p, q = (x + math.cos(a) * w, 3.1 + math.sin(a) * w), (x + math.cos(b) * w, 3.1 + math.sin(b) * w); m.poly([(q[0], q[1], .3), (p[0], p[1], .3), (p[0], 5.4, .3), (q[0], 5.4, .3)], M['stucco']); m.poly([(p[0], p[1], .3), (q[0], q[1], .3), (q[0], q[1], -1.4), (p[0], p[1], -1.4)], M['white'])
-            m.box(x - w, x + w, 0, 4.4, -1.5, -1.4, M[['menu', 'tw', 'screen', 'tw'][i]], 'k'); [m.box(x + q - .04, x + q + .04, 0, 4.4, -1.4, -1.34, M['wood'], 'k') for q in (-w, -.38, .38, w)]
+            m.box(x - w, x + w, 0, 4.4, -1.5, -1.4, M['cream'], 'k'); K.poster(m, x - .82, x + .82, .8, 3.3, -1.36); [m.box(x + q - .04, x + q + .04, 0, 4.4, -1.4, -1.34, M['wood'], 'k') for q in (-w, -.38, .38, w)]
         bx(s * 9.4, s * 9.8, 0, 5.4, -1.4, .9, 'stucco', 'k')
     for y, d in ((5.4, .55), (15.4, .9), (15.75, 1.25)): bx(-23.2, 23.2, y, y + .35, -1.2, d, 'white')
     bx(-23.1, 23.1, 15.6, 15.68, .9, 1.0, 'cove', 'k'); bx(-10.4, 10.4, 18.4, 18.8, -1.2, 1.3, 'white'); bx(-6, 6, 18.8, 19.8, -1.0, .7, 'stucco'); bx(-6.3, 6.3, 19.8, 20.1, -1.0, .95, 'white')
@@ -224,21 +238,19 @@ def words(items):
 
 if __name__ == '__main__':
     arg = sys.argv[1:]; reset(); K.M = M = mats(); globals()['M'] = M
-    shell('stucco' if ID in ('ambassador', 'ethiopia') else 'white'); SG = globals()[ID](); place['signs'] = [q[-1] for q in SG]; W = words(SG); lobby(); pots = street(parts['site'], BX, DOOR); k1 = min(at(TOWN['runs'][0]['z'], x) - TOWN['runs'][0]['w'] / 2 for x in range(-60, 61, 10))
+    shell('stucco' if ID in ('ambassador', 'ethiopia') else 'white'); SG = globals()[ID](); place['signs'] = [q[-1] for q in SG]; W = words(SG); lobby(); pots = street(Mesh(), BX, DOOR); K.ground(parts['site']); k1 = min(at(TOWN['runs'][0]['z'], x) - TOWN['runs'][0]['w'] / 2 for x in range(-60, 61, 10))
     place['pots'] = pots; place['trees'] = [];
     if len(TOWN['runs']) == 2 and not TOWN['rail']:
         q = random.Random(8); place['trees'] = [[round(x + q.uniform(-2, 2), 1), round(p0 + (p1 - p0) * f, 1)] for x in range(-150, 151, 15) for p0, p1 in [(at(TOWN['runs'][0]['z'], x) + TOWN['runs'][0]['w'] / 2, at(TOWN['runs'][1]['z'], x) - TOWN['runs'][1]['w'] / 2)] for f in ((.5,) if p1 - p0 < 14 else (.2, .8)) if p1 - p0 > 3 and not (len((.5,)) and abs(x - 5) < 12)]
     place['walk'] = round(max(2.2, k1 - 1.4), 1); r = random.Random(3); place['out'] = [[round(s * (DOOR * .55 + r.uniform(0, 2.4)), 1), round(min(k1 - 2, r.uniform(3.2, 5.6)), 1), round(r.uniform(0, 6), 1), i % 6] for i, s in enumerate((-1, -1, 1, 1, 1, -1))]; place['plants'] = [[-DOOR - 1.4, 0, 3.4], [DOOR + 1.4, 0, 3.4]] + place['plants']; place['dolls'] = place['dolls'][:44]
-    json.dump(place, open(f'{OUT}/place.json', 'w'), separators=(',', ':')); O = {k: v.build(k) for k, v in parts.items() if v.f}; sky = dusk(); O['glass'].hide_render = True
+    json.dump(place, open(f'{OUT}/place.json', 'w'), separators=(',', ':')); O = {k: v.build(k) for k, v in parts.items() if v.f}; sky = dusk() if '--quick' in arg else None; O['glass'].hide_render = True
     print({k: len(o.data.polygons) for k, o in O.items()}, 'pots', len(pots), 'walk', place['walk'], flush=True); sw, sh, sy = C['shot']; st = TOWN['stand']; BAKED = ('mall', 'lid', 'lobby', 'site')
-    if '--front' in arg: O['lobby'].hide_render = O['site'].hide_render = True; front(*C['face']); sys.exit()
+    if '--front' in arg: sys.exit()
     if '--quick' in arg: O['lobby'].hide_render = True; d = max(st, max(sw, sh) / .7); preview(f'{TMP}/{ID}_a.png', (d * .24, 2.4, d), (-.6, sy, 0), 42, 700, 700, 16); sys.exit()
     if '--top' in arg: O['lid'].hide_render = True; [setattr(o, 'hide_render', True) for o in W]; preview(f'{TMP}/{ID}_b.png', (4, LV + 48, 34), (0, LV, -20), 50, 800, 700, 16); sys.exit()
-    for k in BAKED: unwrap(O[k])
+    BAKED = ('mall', 'lid', 'site')
+    for k in ('mall', 'lid', 'lobby'): unwrap(O[k])
+    K.flatuv(O['site']); O['lobby'].hide_render = True; [setattr(o, 'hide_render', True) for o in W + [O[k] for k in ('led', 'led_low', 'board') if k in O]]
     if '--geo' not in arg:
-        for k in [a for a in arg if a in BAKED] or BAKED:
-            O['lid'].hide_render = k == 'lobby'; O['lobby'].hide_render = k != 'lobby'; [setattr(o, 'hide_render', k == 'lobby') for o in W]
-            if k == 'lobby':
-                for x in np.linspace(-BX * .75, BX * .75, 5): l = bpy.data.lights.new('l', 'AREA'); l.energy = 1500 * BX / 38; l.size = 9; l.color = (1, .82, .62); lo = bpy.data.objects.new('l', l); bpy.context.collection.objects.link(lo); lo.location = V(x, LV + 10, -5)
-            save(bake(O[k], dict(mall=2048, lid=2048, lobby=1536, site=1536)[k], dict(mall=30, lid=20, lobby=30, site=30)[k], k), k, span=8.); print('DONE', k, flush=True)
-    export(list(O.values()) + W, 'mall'); print('ALL DONE', flush=True)
+        for k in [a for a in arg if a in BAKED] or BAKED: two(O[k], dict(mall=2048, lid=2048, site=1024)[k], 10, k); print('DONE', k, flush=True)
+    O.pop('site'); export(list(O.values()) + W, 'mall'); print('ALL DONE', flush=True)

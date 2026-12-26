@@ -8,7 +8,7 @@ LV = 14.0; BX, BZ = 38.75, -43.; CUT = 17.4       # cinema floor; half width, ba
 COL = dict(white='#e6e4de', slab='#d2cfc8', panel='#e9e7e2', louv='#26282e', louvb='#0d0e11', dark='#25262b', metal='#8b8f96', pave='#a39c92', road='#3a3a3d', line='#e8e6dc', kerb='#b5b1a9', soil='#4a3a2b', wood='#9a6a42',
   shopw='#f1ebe0', stone='#ddd7cc', counter='#c93a26', brass='#c49a4e', roof='#96938e', blue='#2a5f8f', glassb='#1c4468', ballast='#6e6a66', concrete='#a8a49c', rail='#9a9ca0', carpet='#5a2a34', fabric='#c8bfb0',
   red='#d8321f', teal='#1f7a78', navy='#24365e', mustard='#d49a2c', cream='#ecdfc6', plum='#6b3b63', olive='#6b7448', black='#141418', skinw='#efeae2', paper='#f4f1ea', acp='#d3d7db', acpd='#8f9cab', band='#b9c2cc', acpw='#e4e4e0', slats='#2a2624', win='#26323c', wing='#22393a', wind='#1c2024', winc='#4a4c4c', wint='#1c2c44', sign='#7a7a78', frame='#c9ccce', seam='#55585c')
-EMIT = dict(warm=('#ffd6a0', 22), warmsoft=('#ffcf98', 7), cool=('#eaf2ff', 14), lamp=('#ffe0b4', 60), redl=('#ff4a30', 3), screen=('#8fc4ff', 3), menu=('#ffe9c8', 5), tw=('#ffd49a', 2.2), tc=('#b8d6ff', 1.4), cove=('#ffc98a', 16), green=('#39d67a', 4))
+EMIT = dict(warm=('#ffd6a0', 22), warmsoft=('#ffcf98', 7), cool=('#eaf2ff', 14), lamp=('#ffe0b4', 60), redl=('#ff4a30', 3), screen=('#8fc4ff', 3), menu=('#ffe9c8', 5), tw=('#ffd49a', 2.2), tc=('#b8d6ff', 1.4), cove=('#ffc98a', 16), green=('#39d67a', 4), film=('#e8e4ff', 3))
 def mats(): return {**{k: mat(k, c, noise=.08 if k in ('white', 'pave', 'road', 'roof', 'concrete', 'ballast') else 0) for k, c in COL.items()}, **{k: mat(k, c, emit=e) for k, (c, e) in EMIT.items()}}
 M = None
 def pick(r, *a): return M[r.choice(a)]
@@ -73,6 +73,10 @@ def fascia(m, x0, x1, y0, y1, z, cell=None, mm='sign'):
     """A shop sign: a box whose face shows one cell of the sheet of invented names the app draws."""
     if cell is None: _sg[0] += 1; cell = _sg[0] * 7 % SIGNS
     m.box(x0, x1, y0, y1, z - .14, z - .01, M['seam'], 'k'); e = .002; m.poly([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], M[mm], [(cell + e, 0), (cell + 1 - e, 0), (cell + 1 - e, 1), (cell + e, 1)])
+_po = [0]
+def poster(m, x0, x1, y0, y1, z):
+    """A lit case; the app puts the film's own picture in it, cut differently in each."""
+    _po[0] += 1; k = _po[0]; e = .002; m.poly([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], M['film'], [(k + e, 0), (k + 1 - e, 0), (k + 1 - e, 1), (k + e, 1)])
 def pane(g, x0, x1, y0, y1, z, nx, ny, mm='glassg'):
     """Clear glass with its frame drawn in: nx by ny panes."""
     g.poly([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], mat(mm, '#223344'), [(0, 0), (nx, 0), (nx, ny), (0, ny)])
@@ -100,7 +104,7 @@ def wing(m, g, s, floors, lid=False):
             kinds = [['fashion', 'fashion', 'tech'], ['cafe', 'books', 'fashion'], ['home', 'fashion', 'cafe']][k]; [shop(m, x0 + (x1 - x0) * i / 3, x0 + (x1 - x0) * (i + 1) / 3, a + .42, b - .4 - a - .42, 7.4, kinds[(i + (s > 0)) % 3], r) for i in range(3)]
         else:   # the cinema's own foyer behind the upper glass
             m.poly([(x0, a + .42, -3.4), (x1, a + .42, -3.4), (x1, b - .4, -3.4), (x0, b - .4, -3.4)], M['cream']); m.poly([(x0, a + .425, -.4), (x1, a + .425, -.4), (x1, a + .425, -3.4), (x0, a + .425, -3.4)], M['stone']); m.poly([(x0, b - .41, -3.4), (x1, b - .41, -3.4), (x1, b - .41, -.4), (x0, b - .41, -.4)], M['shopw'])
-            for i in range(12): x = x0 + (i + .5) * (x1 - x0) / 12; m.poly([(x - .5, b - .43, -1.9), (x + .5, b - .43, -1.9), (x + .5, b - .43, -1.6), (x - .5, b - .43, -1.6)], M['warm']); m.box(x - .62, x + .62, a + 1.0, a + 2.8, -3.4, -3.34, M['black'], 'k') if i % 2 == 0 else None; m.box(x - .56, x + .56, a + 1.06, a + 2.74, -3.34, -3.33, M[['menu', 'screen', 'redl'][i // 2 % 3]], 'k') if i % 2 == 0 else None
+            for i in range(12): x = x0 + (i + .5) * (x1 - x0) / 12; m.poly([(x - .5, b - .43, -1.9), (x + .5, b - .43, -1.9), (x + .5, b - .43, -1.6), (x - .5, b - .43, -1.6)], M['warm']); m.box(x - .62, x + .62, a + 1.0, a + 2.8, -3.4, -3.34, M['black'], 'k') if i % 2 == 0 else None; poster(m, x - .56, x + .56, a + 1.06, a + 2.74, -3.33) if i % 2 == 0 else None
 def crest(x):
     """The roof line of the front: low and level over the left wing, then one long rise to the right."""
     t = min(1, max(0, (x + 3) / 31)); return 23.5 + .5 * math.sin(max(0, min(1, (x + 38.75) / 34)) * math.pi) + 11.2 * t * t * (3 - 2 * t)
@@ -207,8 +211,8 @@ def build():
     lid.poly([(-x, y1, z), (x, y1, z), (x, y1, -.4), (-x, y1, -.4)], M['dark']); lid.box(-x - .1, x + .1, y1, y1 + .14, .3, z + .06, M['dark'], 'b'); mall.box(-10.2, 10.2, 8.80, 8.84, 3.6, 3.9, M['cove'], 'b')
     # ---- portal
     for s in (-1, 1):
-        a, b = sorted((s * 8.5, s * 10.1)); mall.box(a, b, 0, 6.9, -.2, 4.5, M['acp'], 'b'); a, b = sorted((s * 8.52, s * 8.44)); mall.box(a, b, .1, 6.6, 3.9, 4.0, M['cove'], '')
-    mall.box(-10.1, 10.1, 6.9, 8.78, -.2, 4.6, M['acp'], 'b'); mall.poly([(-8.5, 6.9, -.2), (8.5, 6.9, -.2), (8.5, 6.9, 4.55), (-8.5, 6.9, 4.55)], M['wood'])
+        a, b = sorted((s * 8.5, s * 10.1)); mall.box(a, b, 0, 6.9, -.2, 4.5, M['acpw'], 'b'); a, b = sorted((s * 8.52, s * 8.44)); mall.box(a, b, .1, 6.6, 3.9, 4.0, M['cove'], '')
+    mall.box(-10.1, 10.1, 6.9, 8.78, -.2, 4.6, M['acpw'], 'b'); mall.poly([(-8.5, 6.9, -.2), (8.5, 6.9, -.2), (8.5, 6.9, 4.55), (-8.5, 6.9, 4.55)], M['wood'])
     for xx in (-2.9, 2.9): mall.cyl(xx, 3.4, 0, 6.9, .34, M['panel'], 28, cap=False); mall.cyl(xx, 3.4, 0, .14, .42, M['metal'], 28)
     for i in range(7):
         for zz in (1.1, 3.0): xx = -7.2 + i * 2.4; mall.poly([(xx - .13, 6.89, zz - .13), (xx + .13, 6.89, zz - .13), (xx + .13, 6.89, zz + .13), (xx - .13, 6.89, zz + .13)], M['lamp'])
@@ -220,8 +224,8 @@ def build():
     for i in range(8): xx = -10.5 + i * 3; [mall.poly([(xx - .8, 8.59, zz - .1), (xx + .8, 8.59, zz - .1), (xx + .8, 8.59, zz + .1), (xx - .8, 8.59, zz + .1)], M['warm']) for zz in (-1.6, -4)]; mall.poly([(xx - .8, H - .01, -9.1), (xx + .8, H - .01, -9.1), (xx + .8, H - .01, -8.7), (xx - .8, H - .01, -8.7)], M['warm'])
     for s in (-1, 1): escalator(mall, s * 1.3, 0, 5.1, -4.4, 8.6)
     mall.box(-12.9, 12.9, 4.7, 5.12, -14, -12.9, M['white']); [mall.box(xx - .02, xx + .02, 5.12, 6.1, -12.95, -12.91, M['metal']) for xx in np.arange(-12.6, 12.7, 1.4)]; mall.box(-12.9, 12.9, 6.1, 6.15, -12.96, -12.9, M['metal'])
-    mall.box(-7.6, -4.6, 0, 1.05, -4.9, -4.1, M['wood'], 'b'); mall.box(-7.7, -4.5, 1.05, 1.1, -5., -4., M['stone']); mall.box(-7.2, -5, 2.2, 3.1, -13.95, -13.9, M['screen'], 'k'); mall.box(4.8, 7.6, 1.2, 3.4, -13.95, -13.9, M['menu'], 'k')
-    for s in (-1, 1): mall.box(s * 5.6 - .55, s * 5.6 + .55, 0, 2.05, -2.5, -2.38, M['black'], 'b'); mall.box(s * 5.6 - .48, s * 5.6 + .48, .25, 1.98, -2.38, -2.37, M['menu' if s < 0 else 'screen'], 'k')
+    mall.box(-7.6, -4.6, 0, 1.05, -4.9, -4.1, M['wood'], 'b'); mall.box(-7.7, -4.5, 1.05, 1.1, -5., -4., M['stone']); [poster(mall, x - .75, x + .75, 1.1, 3.4, -13.9) for x in (-8.2, -6.1, 5.2, 7.4, 9.6)]
+    for s in (-1, 1): mall.box(s * 5.6 - .55, s * 5.6 + .55, 0, 2.05, -2.5, -2.38, M['black'], 'b'); poster(mall, s * 5.6 - .48, s * 5.6 + .48, .25, 1.98, -2.37)
     # glass doors with frames and long handles
     for i in range(8): xx = -8.5 + i * 17 / 7; mall.box(xx - .045, xx + .045, 0, 6.9, -.1, .06, M['dark'], 'tb')
     for y in (2.55, 4.7, 6.82): mall.box(-8.5, 8.5, y - .04, y + .04, -.1, .06, M['dark'])
@@ -302,5 +306,5 @@ if __name__ == '__main__':
     for k in ('mall', 'lid', 'lobby', 'tower'): unwrap(O[k])     # always all of them, so the sheets match the geometry
     flatuv(O['site']); O['lobby'].hide_render = True; [setattr(o, 'hide_render', True) for o in S]
     if '--geo' not in arg:
-        for k in [a for a in arg if a in ('mall', 'lid', 'site', 'tower')] or ('mall', 'lid', 'site', 'tower'): two(O[k], dict(mall=2048, lid=2048, site=1024, tower=512)[k], 24 if k != 'tower' else 12, k); print('DONE', k, flush=True)
+        for k in [a for a in arg if a in ('mall', 'lid', 'site', 'tower')] or ('mall', 'lid', 'site', 'tower'): two(O[k], dict(mall=2048, lid=2048, site=1024, tower=512)[k], 10, k); print('DONE', k, flush=True)
     O.pop('site'); export(list(O.values()) + S, 'mall'); print('ALL DONE', flush=True)

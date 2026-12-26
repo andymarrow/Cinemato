@@ -69,7 +69,7 @@ export function street(id: CinemaId, map: TownMap, place: Place, half: number, d
       for (let x = -84; x < 90; x += 5.5 + r() * 3) if (Math.abs(x - 13) > 3 && gap > 1.4) { const z = (a(x) + c(x)) / 2 + (r() - 0.5) * Math.max(0, gap - 3) * 0.6; if (gap > 3 && r() < 0.36) out.trees.push([x, 0, z, 0.55 + r() * 0.35]); else out.shrubs.push([x, 0.02, z, 0.7 + r() * 0.5]); }
     }
   }
-  kerb(far, 1); band((x) => far(x) + 0.17, (x) => far(x) + 4.6, 0.02, W.walk); band((x) => far(x) + 4.6, (x) => far(x) + 9, 0, 'soil');
+  kerb(far, 1); band((x) => far(x) + 0.17, (x) => far(x) + 4.6, 0.02, W.walk); band((x) => far(x) + 4.6, (x) => far(x) + 8, 0.03, 'grass'); for (let x = -40; x < 60; x += 1) for (const o of [4.6, 8]) b.box(x + 0.5, -0.02, far(x + 0.5) + o, 1, 0.13, 0.14, 'kerb');
   // ---- lamps, poles and the cables between them
   const post = (x: number, z: number, to: number) => {
     if (W.lamp === 'white') { b.bar([x, 0, z], [x, 7.6, z], 0.075, 'post', 8, 0.045); b.bar([x, 0, z], [x, 0.9, z], 0.10, 'post', 8); b.bar([x, 7.5, z], [x, 8.1, z + to * 1.7], 0.035, 'post', 6); b.box(x, 8.02, z + to * 1.95, 0.26, 0.09, 0.62, 'post'); b.quad([x - 0.1, 8.015, z + to * 1.7], [x + 0.1, 8.015, z + to * 1.7], [x + 0.1, 8.015, z + to * 2.2], [x - 0.1, 8.015, z + to * 2.2], 'bulbw'); out.posts.push([x, z + to * 1.6, 1.5, 1]); }
@@ -101,6 +101,12 @@ export function street(id: CinemaId, map: TownMap, place: Place, half: number, d
   // yellow cans and crates by the wall, a stack of blocks and sand where somebody is building
   for (let j = 0; j < 7; j++) { const x = (j % 2 ? 1 : -1) * (half + 1.6 + (j >> 1) * 0.42), z = 1.2 + (j % 3) * 0.3; b.box(x, 0, z, 0.24, 0.4, 0.32, 'tarpy', r()); b.bar([x, 0.4, z], [x, 0.46, z], 0.03, 'postk', 5); }
   { const x = -half - 15, z = edge(x) - 4; for (let j = 0; j < 30; j++) b.box(x + (j % 5) * 0.42, Math.floor(j / 10) * 0.21, z + (Math.floor(j / 5) % 2) * 0.22, 0.4, 0.2, 0.2, 'brick', (r() - 0.5) * 0.06); b.disc(x + 4.4, 0.0, z, 1.7, 'soil', 14, 0.95, 0.03); }
+  // ---- our own side of the street, seen from a phone: a bed of shrubs, a car park, a paved corner with somebody selling
+  { const F = far(8), mid = (z: number) => z * 0.24 - 0.5; band((x) => far(x) + 8, () => F + 24, -0.02, 'road'); band(() => F + 24, () => F + 62, 0.02, 'blocks'); for (let x = -40; x < 60; x += 1) b.box(x + 0.5, -0.03, F + 24, 1, 0.1, 0.18, W.kerb[(x + 40) & 1]);
+    for (let x = mid(F) - 17; x < mid(F) + 19; x += 2.1) if (Math.abs(x - 13) > 2) out.shrubs.push([x + r(), 0.03, far(x) + 5.7 + r() * 1.3, 0.42 + r() * 0.3]);
+    for (const [z, a] of [[F + 11.2, 0], [F + 21.2, Math.PI]]) for (let x = mid(z) - 15; x < mid(z) + 17; x += 2.75) { b.quad([x - 1.42, -0.012, z + 2.5], [x - 1.32, -0.012, z + 2.5], [x - 1.32, -0.012, z - 2.5], [x - 1.42, -0.012, z - 2.5], 'paint'); if (r() < 0.72) out.cars.push([x, -0.02, z + (r() - 0.5) * 0.5, a + (r() < 0.25 ? Math.PI : 0) + (r() - 0.5) * 0.05, Math.floor(r() * 5)]); }
+    const c = mid(F + 28), z = F + 26.6; for (const s of [-1, 1]) post(c + s * 9.5, F + 24.6, -1); umbrella(c - 5.6, z + 1, 'tarpr'); table(c - 5.4, z + 0.8, 0.12, 0); stool(c - 4.2, z + 1.7, 'tarp'); out.folk.push([c - 5.2, 0, z + 1.8, 3.0, 1], [c + 3.4, 0, z + 0.9, 2.2, 5], [c + 4.2, 0, z + 1.1, 4.4, 2]); for (let x = c - 2.6; x < c + 2.6; x += 1.3) { b.bar([x, 0, F + 25.3], [x, 0.78, F + 25.3], 0.055, 'postg', 8); b.ball(x, 0.82, F + 25.3, 0.075, 'postg', 8); }
+    b.disc(c + 1.5, 0.025, F + 29.5, 0.33, 'cover', 20); b.disc(c - 2.2, 0.025, F + 35, 0.33, 'cover', 20); }
   // ---- planters by the doors
   for (const [x, z] of place.pots) { b.box(x, 0, z, 2.3, 0.46, 0.95, 'concrete', 0, 'soil'); out.feet.push([x, z, 1.15, 0.5]); }
   // ---- cars at the kerb and in the yard
