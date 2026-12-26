@@ -227,7 +227,7 @@ export class Mirror {
   constructor(private r: THREE.WebGLRenderer, public cube: THREE.WebGLCubeRenderTarget, at: THREE.Vector3, layer: number) {
     const d = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.shade.depthTexture = d; r.initRenderTarget(this.shade); world.uShade.value = d; world.uEnv.value = cube.texture; this.cam.layers.set(7); this.eyes = new THREE.CubeCamera(0.5, 2600, cube); this.eyes.position.copy(at); this.eyes.children.forEach((c) => c.layers.set(layer)); this.eyes.updateMatrixWorld(true); this.off = onHour(() => (this.stale = true));
   }
-  private rest = 0; /** The next frame draws the shadows again. */ get due() { return this.stale && this.rest <= 1; } /** After the graphics chip has forgotten everything. */ wake() { this.r.initRenderTarget(this.shade); this.stale = true; }
+  private rest = 0; /** The next frame draws shadows or reflections, so everything must be there. */ get due() { return this.face < 6 || (this.stale && this.rest <= 1); } /** After the graphics chip has forgotten everything. */ wake() { this.r.initRenderTarget(this.shade); this.stale = true; }
   /** Something that throws a shadow has moved. */ moved() { this.stale = true; this.face = Math.min(this.face, 6); }
   private sunk(root: THREE.Object3D) {
     const s = sky.uSun.value; if (s.y < 0.01) { this.stale = false; return; } this.cam.position.copy(s).multiplyScalar(210).add(new THREE.Vector3(0, 8, 2)); this.cam.lookAt(0, 8, 2); this.cam.updateMatrixWorld(true); world.uShadeM.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse);

@@ -109,7 +109,7 @@ def end(s, sp, n, back):
         for g in (-1, 1): a, b = sorted((X(g * (w - .26 if n != 'saloon' else w - .42)), X(g * (w - .06)))); s.rr(a, b, yl - .16 if n != 'saloon' else yl - .07, yl + .14 if n != 'saloon' else yl + .07, .03, (170, 16, 16), GLASS, (190, 10, 6)); s.rr(a + .02, b - .02, yl - .14 if n != 'saloon' else yl - .05, yl - .08 if n != 'saloon' else yl - .01, .01, (236, 196, 180), GLASS)
         s.line([(X(-w + .1), .56), (X(-w + .1), y0 - .1), (X(w - .1), y0 - .1), (X(w - .1), .56)], SEAM, .01); s.rr(X(-.14), X(.14), yl + .02, yl + .06, .015, (200, 204, 208), CHROME)
     s.poly(rp([(0, .2), (2 * w, .2), (2 * w, .56), (0, .56)], .05), D if n == 'minibus' else (225, 227, 230), BLACK if n == 'minibus' else PAINT); s.line([(0, .565), (2 * w, .565)], SEAM, .012); s.poly([(X(-.6), .24), (X(.6), .24), (X(.55), .34), (X(-.55), .34)], (12, 12, 13), BLACK)
-    s.rr(X(-.26), X(.26), .41, .53, .012, (244, 244, 240), (0, 90, 0)); (a, b), = s.P([(X(0), .47)]); s.d[0].text((a, b), '3 A 48271', font=FONT(.095 * s.k), fill=(24, 58, 140), anchor='mm')
+    s.rr(X(-.26), X(.26), .41, .53, .012, (244, 244, 240), (0, 90, 0)); (a, b), = s.P([(X(0), .47)]); s.d[0].text((a, b), {'minibus': '3 A 48271', 'saloon': '2 B 07356', 'wagon': '2 A 91584', 'hatch': '2 C 26043', 'pickup': '3 B 60917'}[n], font=FONT(.095 * s.k), fill=(24, 58, 140), anchor='mm')
     s.poly([(0, -.02), (2 * w, -.02), (2 * w, .22), (0, .22)], (10, 10, 11), (0, 230, 0))
 
 GREEN = (0, 132, 84)
