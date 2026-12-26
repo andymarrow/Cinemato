@@ -11,7 +11,7 @@ import { lang, t, tc, tl } from '../lib/i18n';
 import { addDays, addisDay, dateLabel, timeLabel } from '../lib/time';
 import { board, daysOf, places, taste } from '../lib/films';
 import { asideOn, type Film } from '../lib/programme';
-import { cinemaOf, hallOf, type Cinema } from '../lib/layout';
+import { cinemaOf, hallNo, type Cinema } from '../lib/layout';
 import { hourOf } from '../lib/hour';
 
 export function vFilm(app: App, f: Film, from?: DOMRect) {
@@ -27,7 +27,7 @@ export function vFilm(app: App, f: Film, from?: DOMRect) {
   const houses = el('div', { class: 'houses' }), fill = (calm = false) => {
     const on = shows.filter((s) => s.day === day); let k = 0; strip?.mark();
     houses.replaceChildren(...places(on).map((first) => { const c = cinemaOf(first.cinema), more = asideOn(day, c.id, f.id), mine = on.filter((s) => s.cinema === c.id), few = mine.length > 6 && !wide.has(c.id) ? mine.slice(0, 5) : mine; return el('section', { class: 'house' }, to(c, () => { app.wish = f.id; app.goTo(c, first); }),
-      el('div', { class: 'panes' + (calm ? ' calm' : '') }, few.map((s) => { const m = timeLabel(s.time, lang); return el('button', { class: 'pane', style: `--i:${Math.min(k++, 9)}`, onclick: () => app.seatsAt(s), onpointerdown: () => app.light.hold(hourOf(s.time)) }, el('b', {}, m.clock), el('small', {}, m.part), el('span', {}, W.hall(hallOf(s.hall).no))); }), few.length < mine.length && el('button', { class: 'pane rest', 'aria-label': L.later(mine.length - few.length), onclick: () => { wide.add(c.id); fx.tick(); fill(true); } }, el('b', {}, `+${mine.length - few.length}`))), more.length > 0 && el('p', { class: 'aside-times' }, more.map((x) => { const m = timeLabel(x.time, lang); return `${x.room}  ${lang === 'am' ? `${m.part} ${m.clock}` : `${m.clock} ${m.part}`}`; }).join('   '))); }));
+      el('div', { class: 'panes' + (calm ? ' calm' : '') }, few.map((s) => { const m = timeLabel(s.time, lang); return el('button', { class: 'pane', style: `--i:${Math.min(k++, 9)}`, onclick: () => app.seatsAt(s), onpointerdown: () => app.light.hold(hourOf(s.time)) }, el('b', {}, m.clock), el('small', {}, m.part), hallNo(s.hall) && el('span', {}, W.hall(hallNo(s.hall)!))); }), few.length < mine.length && el('button', { class: 'pane rest', 'aria-label': L.later(mine.length - few.length), onclick: () => { wide.add(c.id); fx.tick(); fill(true); } }, el('b', {}, `+${mine.length - few.length}`))), more.length > 0 && el('p', { class: 'aside-times' }, more.map((x) => { const m = timeLabel(x.time, lang); return `${x.room}  ${lang === 'am' ? `${m.part} ${m.clock}` : `${m.clock} ${m.part}`}`; }).join('   '))); }));
   }, strip = days.length > 1 ? dayStrip(days, () => day, (d) => { if (d === day) return; day = app.filmDay = d; fx.tick(); fill(true); }) : null; fill();
   // not here yet: the day, who announced it, one bell
   const soon = shows.length ? undefined : f.soon, D = soon?.day ? dateLabel(soon.day, lang) : undefined;
