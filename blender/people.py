@@ -68,7 +68,8 @@ def person(H, i):
         if q not in ('hair', 'brow'): im[:, :, 3] = 255
         if q == 'brow': im[:, :, :3] = 24; im[:, :, 3] = (im[:, :, 3] * .8).astype(np.uint8)
         if q == 'hair':      # near black, with the strands kept and the painted shine taken out
-            l = im[:, :, :3].astype(np.float32).mean(2); a_ = (im[:, :, 3] > 100).astype(np.float32); sm = cv2.GaussianBlur(l * a_, (0, 0), im.shape[0] / 50) / (cv2.GaussianBlur(a_, (0, 0), im.shape[0] / 50) + .02); d = np.clip(l / (sm + 6), .25, 2.2)[..., None]; im[:, :, :3] = np.clip(d * np.array([92, 96, 100.] if i == 8 else [24, 27, 33.]), 0, 190); im[:, :, 3] = np.where(im[:, :, 3] > 8, np.clip(im[:, :, 3] * 1.15, 0, 255), 0)
+            l = im[:, :, :3].astype(np.float32).mean(2); a_ = (im[:, :, 3] > 100).astype(np.float32); sm = cv2.GaussianBlur(l * a_, (0, 0), im.shape[0] / 50) / (cv2.GaussianBlur(a_, (0, 0), im.shape[0] / 50) + .02); d = np.clip(l / (sm + 9), .35, 1.5)[..., None]; im[:, :, :3] = np.clip(d * np.array([92, 96, 100.] if i == 8 else [24, 27, 33.]), 0, 190); im[:, :, 3] = np.where(im[:, :, 3] > 8, np.clip(im[:, :, 3] * 1.15, 0, 255), 0)
+        if q == 'hair' and hair == 'afro01': n_ = max(5, im.shape[0] // 60) | 1; im[:, :, 3] = cv2.max(im[:, :, 3], cv2.morphologyEx(im[:, :, 3], cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n_, n_))))      # tight curls, not a net
         if q == 'cloth' and i in SHIRT: im = dress(cv2.resize(im, (1024, 1024), interpolation=cv2.INTER_AREA), SHIRT[i])
         if q == 'cloth': bl = (im[:, :, 0].astype(int) - im[:, :, 2] > 25) & (np.arange(im.shape[0])[:, None] > im.shape[0] * .42) if i != 6 else np.zeros(im.shape[:2], bool); im[:, :, :3][bl] = (im[:, :, :3][bl] * [.62, .60, .66, .5, .7, .5, 1, .45, .55, .75][i]).astype(np.uint8); im = folds(f, cv2.resize(im, (1024, 1024), interpolation=cv2.INTER_AREA))
         if q == 'skin':
