@@ -57,6 +57,23 @@ All prices are placeholders. Left out: Edna Mall's Matti, [closed in 2021](https
 2. The view growing to fill the display as the lights go down.
 3. The view shrinking into the ticket.
 
+## Films: a shelf, a wall, a page
+| Seen | Principle taken | Where |
+|---|---|---|
+| [Material: carousel](https://m3.material.io/components/carousel/guidelines), [Bento](https://bento.deliveryhero.net/3d2d84a09/p/407e15) | The next card is always cut by the edge, so it is plain that the row moves; it stops on whole cards | The shelf over the city |
+| [Nielsen Norman: carousels on phones](https://www.nngroup.com/articles/mobile-carousels/) | People in a hurry miss carousels and do not swipe far, so a row is never the only way in | "All films" beside the title, and the panel pulls up |
+| Cinema apps on [Pinterest](https://www.pinterest.com/search/pins/?q=cinema%20ticket%20booking%20app%20ui%20now%20showing%20coming%20soon) (a cinema chain's home page) | What is coming has its own heading and never mixes with what is on | A line, a heading and a date label on the shelf; its own section on the wall |
+| The same search (booking by theatre) | Day, cinemas and times stand together on the film's own page | A film's page: a time leads straight to that hall |
+| Film diaries on [Pinterest](https://www.pinterest.com/search/pins/?q=movie%20streaming%20app%20browse%20grid%20film%20detail%20trailer) | One large still, the trailer button beside the facts, calm below | The picture of a film's page |
+| Film libraries, same search, and [Dribbble](https://dribbble.com/search/movie-ticket-app) | Few filters above bare pictures; the name under the picture, not on it | The wall |
+| [Comparison of two film apps](https://mizusora.medium.com/ux-case-study-movie-app-comparison-4217faa38365), [a cinema redesign](https://medium.com/@fikrirachmanf/movie-ticketing-ui-ux-re-design-major-cineplex-mobile-app-587e180624ef) | People come for the times | The next time under every picture |
+
+Left out on purpose: scores, "trending", numbers nobody measured, posters with their titles, stacks of tilted cards.
+
+**Which films come first** is a rule, not a taste: the one with most showings on the first day, one that opened this week, and always one of our own. What you opened before only nudges the rest, and
+that is remembered on the phone alone. The film in the middle of the shelf lights the city; near the ends the middle leans outwards, so the first and the last get their turn.
+A film without a trailer gets a title card of ours, on the shelf and on the cinema's screen: its name under one line of light.
+
 ## In your hand
 Outside, the building turns half a circle, tilts and zooms, with weight: it glides on when let go and gives a little at the ends. Side walls have
 real rooms behind their windows. A neighbour standing in the way melts and comes back. Swiping the card changes the film or the cinema; the 3D is for looking.
