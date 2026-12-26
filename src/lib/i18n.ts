@@ -8,7 +8,7 @@ const en = {
   metres: (n: number) => `${n} m away`, moved: 'Someone just took those. These are the closest.', offline: 'No connection. Try again in a moment.', enough: 'This number already has two bookings for this film.', noPicture: 'This device cannot show Cinemato. Updating it may help.', badName: 'Add your name', badPhone: 'Check the number', preview: 'Preview ticket. Not valid for entry.', full: 'No room for that many together',
   verdict: { sweet: 'The sweet spot', great: 'A great view', close: 'Right up close', side: 'From the side', back: 'The whole picture' } as Record<Verdict, string>,
   genre: { action: 'Action', comedy: 'Comedy', animation: 'Animation', drama: 'Drama' }, mins: (m: number) => `${Math.floor(m / 60)} h ${m % 60}`,
-  a: { lights: 'Lights', turn: 'Turn the building', back: 'Back', tickets: 'Your tickets', cinemas: 'Cinemas', sit: 'Sit here', sound: 'Sound', lang: 'አማርኛ', left: 'Seat to the left', right: 'Seat to the right', fwd: 'Row in front', rear: 'Row behind', best: 'Best seats' }, best: 'Best seats', failed: 'Something went wrong. Try again.', retry: 'Try again',
+  a: { code: 'Ticket code', lights: 'Lights', turn: 'Turn the building', back: 'Back', tickets: 'Your tickets', cinemas: 'Cinemas', sit: 'Sit here', sound: 'Sound', lang: 'አማርኛ', left: 'Seat to the left', right: 'Seat to the right', fwd: 'Row in front', rear: 'Row behind', best: 'Best seats' }, best: 'Best seats', failed: 'Something went wrong. Try again.', retry: 'Try again',
 };
 const am: typeof en = {
   enter: 'ይግቡ', visit: 'ውሰደኝ', sample: 'የናሙና ሰዓት', centre: 'የመሃል መተላለፊያ', next: 'ቀጣይ', hall: (n) => (n.startsWith('Gold') ? n.replace('Gold', 'ጎልድ') : `አዳራሽ ${n}`), hallWord: 'አዳራሽ', birr: 'ብር', people: 'ስንት ሰው', go: 'ቀጥል', take: 'ይህን ወንበር ያዝ', takeN: 'እነዚህን ወንበሮች ያዝ', name: 'ስም', phone: 'ስልክ', book: 'ይያዙ',
@@ -16,7 +16,7 @@ const am: typeof en = {
   metres: (n) => `${n} ሜትር ርቀት`, moved: 'ወንበሮቹ አሁን ተይዘዋል። ቅርብ ያሉትን መርጠናል።', offline: 'ግንኙነት የለም። ትንሽ ቆይተው ይሞክሩ።', enough: 'በዚህ ቁጥር ለዚህ ፊልም ሁለት ጊዜ ተይዟል።', noPicture: 'ይህ ስልክ ሲኒማቶን ማሳየት አልቻለም። ስልኩን ማዘመን ሊረዳ ይችላል።', badName: 'ስምዎን ያስገቡ', badPhone: 'ቁጥሩን ያረጋግጡ', preview: 'የሙከራ ቲኬት ነው። ለመግቢያ አያገለግልም።', full: 'አንድ ላይ በቂ ቦታ የለም',
   verdict: { sweet: 'ምርጥ ቦታ', great: 'ጥሩ እይታ', close: 'ለስክሪኑ ቅርብ', side: 'ከጎን በኩል', back: 'ሙሉ እይታ' },
   genre: { action: 'አክሽን', comedy: 'ኮሜዲ', animation: 'አኒሜሽን', drama: 'ድራማ' }, mins: (m) => `${Math.floor(m / 60)} ሰ ${m % 60} ደ`,
-  a: { lights: 'መብራት', turn: 'ሕንፃውን ያዙሩ', back: 'ተመለስ', tickets: 'ቲኬቶችዎ', cinemas: 'ሲኒማ ቤቶች', sit: 'እዚህ ይቀመጡ', sound: 'ድምፅ', lang: 'English', left: 'ወደ ግራ', right: 'ወደ ቀኝ', fwd: 'ወደ ፊት', rear: 'ወደ ኋላ', best: 'ምርጥ ወንበሮች' }, best: 'ምርጥ ወንበሮች', failed: 'ችግር ተፈጥሯል። እንደገና ይሞክሩ።', retry: 'እንደገና ሞክር',
+  a: { code: 'የቲኬት ኮድ', lights: 'መብራት', turn: 'ሕንፃውን ያዙሩ', back: 'ተመለስ', tickets: 'ቲኬቶችዎ', cinemas: 'ሲኒማ ቤቶች', sit: 'እዚህ ይቀመጡ', sound: 'ድምፅ', lang: 'English', left: 'ወደ ግራ', right: 'ወደ ቀኝ', fwd: 'ወደ ፊት', rear: 'ወደ ኋላ', best: 'ምርጥ ወንበሮች' }, best: 'ምርጥ ወንበሮች', failed: 'ችግር ተፈጥሯል። እንደገና ይሞክሩ።', retry: 'እንደገና ሞክር',
 };
 export const words = { en, am };
 export let lang: Lang = (store.get('century.lang') as Lang) || (navigator.language.startsWith('am') ? 'am' : 'en');
