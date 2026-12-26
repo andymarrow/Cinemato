@@ -10,8 +10,8 @@ import { calendar, endOf, mapLink, startOf } from '../lib/tonight';
 
 /** android/.../Phone.java */
 const Phone = registerPlugin<{ picture(o: { data: string }): Promise<{ uri: string }>; event(o: { title: string; place: string; note: string; from: number; to: number }): Promise<void>; awake(o: { on: boolean }): Promise<void> }>('Phone');
-const native = Capacitor.isNativePlatform(), android = Capacitor.getPlatform() === 'android' || /Android/.test(navigator.userAgent);
-const save = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); };
+export const native = Capacitor.isNativePlatform(), android = Capacitor.getPlatform() === 'android' || /Android/.test(navigator.userAgent);
+export const saveFile = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); };
 
 /** Sends a picture and a few words. `saved` when there is no share sheet here: the picture is in the downloads and the words are on the clipboard. */
 export async function send(picture: HTMLCanvasElement, text: string, link: string): Promise<'sent' | 'saved'> {
@@ -19,9 +19,9 @@ export async function send(picture: HTMLCanvasElement, text: string, link: strin
   if (native) { const { uri } = await Phone.picture({ data: picture.toDataURL('image/jpeg', 0.88).split(',')[1] }); await Share.share({ text: words, files: [uri] }).catch(quiet); return 'sent'; }
   const b = await new Promise<Blob>((ok, no) => picture.toBlob((x) => (x ? ok(x) : no(new Error('picture'))), 'image/jpeg', 0.88)), file = new File([b], 'cinemato.jpg', { type: 'image/jpeg' });
   if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: words }).catch(quiet); return 'sent'; }
-  save(b, 'cinemato.jpg'); await navigator.clipboard?.writeText(words).catch(() => {}); return 'saved';
+  saveFile(b, 'cinemato.jpg'); await navigator.clipboard?.writeText(words).catch(() => {}); return 'saved';
 }
-export async function toCalendar(b: Booking, o: { title: string; place: string; note: string }) { if (native) await Phone.event({ ...o, from: startOf(b), to: endOf(b) }); else save(new Blob([calendar(b, o)], { type: 'text/calendar' }), 'cinemato.ics'); }
+export async function toCalendar(b: Booking, o: { title: string; place: string; note: string }) { if (native) await Phone.event({ ...o, from: startOf(b), to: endOf(b) }); else saveFile(new Blob([calendar(b, o)], { type: 'text/calendar' }), 'cinemato.ics'); }
 export function directions(c: Cinema) { const u = mapLink(c, android); if (!native && android) location.href = u; else window.open(u, '_blank', 'noopener'); }
 
 // ---- one bell, an hour and a half before -----------------------------------

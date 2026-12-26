@@ -37,3 +37,5 @@ const fold = (s: string) => { const out: string[] = []; let line = '', n = 0; fo
 export function calendar(b: Booking, o: { title: string; place: string; note: string }, now = Date.now()) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cinemato//EN', 'BEGIN:VEVENT', `UID:${b.code}@cinemato`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(startOf(b))}`, `DTEND:${stamp(endOf(b))}`, `SUMMARY:${esc(o.title)}`, `LOCATION:${esc(o.place)}`, `DESCRIPTION:${esc(o.note)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT90M', `DESCRIPTION:${esc(o.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }
+/** The day a film opens, as an all-day note for any calendar. */
+export const opening = (id: string, day: string, title: string, note: string, now = Date.now()) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cinemato//EN', 'BEGIN:VEVENT', `UID:film-${id}@cinemato`, `DTSTAMP:${stamp(now)}`, `DTSTART;VALUE=DATE:${day.replaceAll('-', '')}`, `SUMMARY:${esc(title)}`, `DESCRIPTION:${esc(note)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT9H', `DESCRIPTION:${esc(title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].map(fold).join('\r\n');
