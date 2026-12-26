@@ -1,5 +1,6 @@
 import type { Lang } from './time';
 import type { Verdict } from './layout';
+import { store } from './store';
 
 const en = {
   enter: 'Come in', visit: 'Take me there', sample: 'Sample times', centre: 'Centre aisle', next: 'Next', hall: (n: string) => (n.startsWith('Gold') ? n : `Hall ${n}`), hallWord: 'Hall', birr: 'birr', people: 'How many', go: 'Continue', take: 'Take this seat', takeN: 'Take these seats', name: 'Your name', phone: 'Phone', book: 'Book',
@@ -18,6 +19,6 @@ const am: typeof en = {
   a: { lights: 'መብራት', turn: 'ሕንፃውን ያዙሩ', back: 'ተመለስ', tickets: 'ቲኬቶችዎ', cinemas: 'ሲኒማ ቤቶች', sit: 'እዚህ ይቀመጡ', sound: 'ድምፅ', lang: 'English', left: 'ወደ ግራ', right: 'ወደ ቀኝ', fwd: 'ወደ ፊት', rear: 'ወደ ኋላ', best: 'ምርጥ ወንበሮች' }, best: 'ምርጥ ወንበሮች', failed: 'ችግር ተፈጥሯል። እንደገና ይሞክሩ።', retry: 'እንደገና ሞክር',
 };
 export const words = { en, am };
-export let lang: Lang = (localStorage.getItem('century.lang') as Lang) || (navigator.language.startsWith('am') ? 'am' : 'en');
-export const setLang = (l: Lang) => { lang = l; localStorage.setItem('century.lang', l); document.documentElement.lang = l; };
+export let lang: Lang = (store.get('century.lang') as Lang) || (navigator.language.startsWith('am') ? 'am' : 'en');
+export const setLang = (l: Lang) => { lang = l; store.set('century.lang', l); document.documentElement.lang = l; };
 export const t = () => words[lang];

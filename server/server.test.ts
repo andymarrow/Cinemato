@@ -21,6 +21,10 @@ test('holds run out, bookings do not', () => {
   t += 9 * 60e3; assert.deepEqual(d.taken(show), ['A2']); assert.equal(b.total, 350); assert.equal(b.phone, '+251911234567');
   assert.equal((d.find(b.code) as any).phone, undefined, 'phone is never read back');
 });
+test('asking again after a lost answer gives the same booking, not a refusal and not a second one', () => {
+  const d = open(':memory:'), ask = { holder: A, show, seats: ['H10', 'H11'], request: 'request-0000000000000001', ...who }; const a = d.book(ask), b = d.book(ask); assert.deepEqual(b, a); assert.deepEqual(d.taken(show), ['H10', 'H11']);
+  assert.throws(() => d.book({ ...ask, request: 'request-0000000000000002' }), status(409)); assert.equal((d.find(a.code) as any).request, undefined);
+});
 test('changing your mind frees the old seats', () => {
   const d = open(':memory:'); d.hold({ holder: A, show, seats: ['C1'] }); d.hold({ holder: A, show, seats: ['C2'] });
   assert.deepEqual(d.taken(show), ['C2']); d.release(A); assert.deepEqual(d.taken(show), []);
