@@ -1,11 +1,12 @@
 import type { HallModel } from '../three/hall';
 import type { Stage } from '../three/stage';
+import { store } from '../lib/store';
 import { murmur } from '../sound';
 
-const KEY = 'century.sat'; const halls = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } };
+const KEY = 'century.sat'; const halls = (): string[] => store.read<string[]>(KEY, []);
 /** Whether you have sat in this hall before. */
 export const knows = (hall: string) => halls().includes(hall);
-const learn = (hall: string) => { if (!knows(hall)) try { localStorage.setItem(KEY, JSON.stringify([...halls(), hall])); } catch { /* private window */ } };
+const learn = (hall: string) => { if (!knows(hall)) store.set(KEY, JSON.stringify([...halls(), hall])); };
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** You sink into the chair, the lights go out row by row, the talking stops, heads turn, and the film counts down. */
@@ -13,6 +14,7 @@ export class Settle {
   private t = 0; private pace: number; private phase: 'down' | 'count' | 'adapt' | 'done' = 'down'; private dark = 0; private hushed = false;
   constructor(private stage: Stage, private hall: HallModel, private roll: () => void) { this.pace = knows(hall.hall.id) ? 3.2 / 1.2 : 1; learn(hall.hall.id); hall.attend(stage.reduced ? 1 : 0); }
   get counting() { return this.phase === 'down' || this.phase === 'count'; }
+  /** Lights or eyes are still changing. */ get moving() { return this.phase !== 'done'; }
   step(dt: number) {
     if (this.phase === 'done' || this.phase === 'count') return;
     if (this.phase === 'adapt') { this.dark = Math.max(0, this.dark - dt / 2.6); this.hall.dusk(smooth(0, 1, this.dark)); if (!this.dark) this.phase = 'done'; return; } // eyes get used to the dark

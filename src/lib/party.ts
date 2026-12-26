@@ -1,9 +1,10 @@
 import { MAX_PARTY, pickBlock, type Hall, type Seat } from './layout.ts';
+import { store } from './store.ts';
 
 const KEY = 'century.party';
 /** How many of you there were last time. */
-export const usual = () => { try { const n = Number(localStorage.getItem(KEY)); return Number.isInteger(n) && n >= 1 && n <= MAX_PARTY ? n : 2; } catch { return 2; } };
-export const remember = (n: number) => { try { localStorage.setItem(KEY, String(n)); } catch { /* private window */ } };
+export const usual = () => { const n = Number(store.get(KEY)); return Number.isInteger(n) && n >= 1 && n <= MAX_PARTY ? n : 2; };
+export const remember = (n: number) => { store.set(KEY, String(n)); };
 
 /** The most people who can still sit side by side. */
 export function mostTogether(h: Hall, taken: ReadonlySet<string>) { let n = Math.min(MAX_PARTY, Math.max(...h.blocks)); while (n > 0 && !pickBlock(h, taken, n).length) n--; return n; }

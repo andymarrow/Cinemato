@@ -4,6 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
 import type { Booking } from '../lib/booking';
 import type { Cinema } from '../lib/layout';
+import { store } from '../lib/store';
 import { hash } from '../lib/audience';
 import { calendar, endOf, mapLink, startOf } from '../lib/tonight';
 
@@ -24,7 +25,7 @@ export async function toCalendar(b: Booking, o: { title: string; place: string; 
 export function directions(c: Cinema) { const u = mapLink(c, android); if (!native && android) location.href = u; else window.open(u, '_blank', 'noopener'); }
 
 // ---- one bell, an hour and a half before -----------------------------------
-const KEY = 'century.bells', AHEAD = 90 * 60e3; const bells = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } }; const ring = (l: string[]) => localStorage.setItem(KEY, JSON.stringify(l.slice(-60))), id = (b: Booking) => hash(b.code) & 0x7fffffff;
+const KEY = 'century.bells', AHEAD = 90 * 60e3; const bells = (): string[] => store.read<string[]>(KEY, []); const ring = (l: string[]) => store.set(KEY, JSON.stringify(l.slice(-60))), id = (b: Booking) => hash(b.code) & 0x7fffffff;
 /** Only an installed app can ring later. In a browser the calendar does it. */
 export const canRemind = (b: Booking, now = Date.now()) => native && startOf(b) - AHEAD > now + 60e3; export const reminded = (b: Booking) => bells().includes(b.code);
 /** The phone asks for leave only here, on the tap. */

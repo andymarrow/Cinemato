@@ -1,12 +1,13 @@
 /** Every sound is synthesised, so there is nothing to download and nothing to license. */
 import { Capacitor } from '@capacitor/core';
 import { clap, ring, sizeOf, voices } from './lib/noise';
+import { store } from './lib/store';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
 let ac: AudioContext | null = null, out: GainNode, noise: AudioBuffer, hall: ConvolverNode, wet: GainNode;
-let on = localStorage.getItem('century.sound') !== 'off';
+let on = store.get('century.sound') !== 'off';
 export const soundOn = () => on;
-export function setSound(v: boolean) { on = v; localStorage.setItem('century.sound', v ? 'on' : 'off'); if (!ac) return; clearTimeout(rest); if (v) ac.resume(); else rest = window.setTimeout(() => !on && ac!.suspend(), 600); out.gain.setTargetAtTime(v ? 0.8 : 0, ac.currentTime, 0.1); }
+export function setSound(v: boolean) { on = v; store.set('century.sound', v ? 'on' : 'off'); if (!ac) return; clearTimeout(rest); if (v) ac.resume(); else rest = window.setTimeout(() => !on && ac!.suspend(), 600); out.gain.setTargetAtTime(v ? 0.8 : 0, ac.currentTime, 0.1); }
 let rest = 0;
 
 // ---- where you are, with your eyes closed ----------------------------------
