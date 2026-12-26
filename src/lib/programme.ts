@@ -5,9 +5,9 @@ export interface Film { id: string; title: string; lines: string[]; genre: 'acti
 export interface Show { id: string; film: string; day: string; time: string; hall: HallId; format: '2D' | '3D'; price: number }
 
 export const FILMS: Film[] = [
-  { id: 'doomsday', title: 'Avengers: Doomsday', lines: ['Avengers:', 'Doomsday'], genre: 'action', rating: 'PG-13', minutes: 150, tint: '#3f7d5a' },
-  { id: 'jumanji', title: 'Jumanji: Open World', lines: ['Jumanji:', 'Open World'], genre: 'comedy', rating: 'PG-13', minutes: 126, tint: '#b5752a' },
-  { id: 'birds', title: 'The Angry Birds Movie 3', lines: ['The Angry', 'Birds Movie 3'], genre: 'animation', rating: 'PG-13', minutes: 98, tint: '#d8452c' },
+  { id: 'doomsday', title: 'Avengers: Doomsday', lines: ['Avengers:', 'Doomsday'], genre: 'action', rating: 'PG-13', minutes: 150, tint: '#12a566' },
+  { id: 'jumanji', title: 'Jumanji: Open World', lines: ['Jumanji:', 'Open World'], genre: 'comedy', rating: 'PG-13', minutes: 126, tint: '#e8930c' },
+  { id: 'birds', title: 'The Angry Birds Movie 3', lines: ['The Angry', 'Birds Movie 3'], genre: 'animation', rating: 'PG-13', minutes: 98, tint: '#e5402a' },
 ];
 
 /** Times and halls exactly as Century Cinema posted them for 26-27 December 2026.

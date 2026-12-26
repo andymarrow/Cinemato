@@ -22,11 +22,15 @@ colours, where the halls sit in the building, the 350 birr price (from one undat
 | Auditorium photography: raked light fins, step lights (Pinterest) | Light describes the room | Fins climb with the seats and stay faintly on in the dark |
 | Ticket and wallet shots (Dribbble) | One clear stub, few facts | The ticket |
 
-**The gap:** nearly every cinema app is a dark screen, a yellow button and a grid of rounded squares. So this one has none of them.
+| [Apple on materials](https://developer.apple.com/design/human-interface-guidelines/materials.md) and [adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass.md) | Glass belongs to controls, never to content, and sparingly | The cinema and the ticket are never glass |
+| Control centre and tab bar studies (Pinterest, Dribbble) | Light bends at the rim; one lens slides between choices | Round buttons, day row, people row |
+
+**The gap:** glass usually sits on wallpaper. Here a whole cinema moves behind it, and its light comes through.
 
 ## System
-- **The slab.** One flat, square-cornered panel, after the white portal. No blur, shadow, gradient or glow.
-- **The house lights rule the interface.** Paper `#f3f0ea` while they are up, ink `#0d0c11` once they go down.
+- **Glass over the building.** The 3D fills the display. One rounded glass panel floats on it and changes shape from step to step.
+- **Lens.** Small controls bend what is behind them at the rim. Browsers that cannot bend light show plain frosted glass.
+- **Solid when it should be.** Slow phones, and people who ask for less see-through, get solid panels.
 - **The timetable is the facade's window grid.** Lit panes are showings, dark ones have passed.
 - **One action colour:** sign red `#d6301b` (white on it 4.8:1). The violet to blue ring appears only as the ring.
 - **Type:** Archivo, using its width axis for hierarchy, with Noto Sans Ethiopic. Both under the SIL Open Font License.
@@ -38,7 +42,7 @@ colours, where the halls sit in the building, the 350 birr price (from one undat
 3. The view shrinking into the ticket.
 
 ## Motion
-Camera moves ease in and out, 1.2 to 5 s. Interface 0.3 to 0.6 s, `cubic-bezier(.16,1,.3,1)`. Seat to seat is a glide, never a cut.
+Camera moves ease in and out, 1.2 to 5 s. Panels, buttons and the lens move on springs and can be interrupted. Seat to seat is a glide, never a cut.
 With reduced motion on, cameras arrive at once and nothing drifts.
 
 ## Light
