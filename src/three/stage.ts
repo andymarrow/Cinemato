@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { light, TONE } from './shaders';
-import { clearSurfaces, surface, type Kit, type Opt } from './surface';
+import type { Kit } from './surface';
 import { Pictures } from './pictures';
 import { Projector } from './film';
 import { HallModel, FAR, NEAR } from './hall';
@@ -94,12 +94,12 @@ export class Stage {
   }
   private async common() {
     const DETAIL = ['cloth', 'linen', 'pile', 'leather', 'wool', 'velvet', 'tile', 'brush', 'grille'];
-    const SCANS = ['pavers', 'asphalt', 'tiles', 'plaster', 'carpet', 'velvet', 'wood', 'concrete']; let n = 0, total = 0; const T = <X>(p: Promise<X>) => { total++; return p.then((x) => { this.part = ++n / total; return x; }); };
+    const SCANS = ['tiles', 'wood', 'concrete']; let n = 0, total = 0; const T = <X>(p: Promise<X>) => { total++; return p.then((x) => { this.part = ++n / total; return x; }); };
     const { tex, model } = this, grain = Promise.all(GRAIN.map(async (x) => { const [n, g] = await Promise.all([T(tex('o-' + x + 'n', { data: true })), T(tex('o-' + x + 'g', { data: true }))]); return { n, g }; })); const one = (l: Meshes) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]));
     const [props, cars, trees, people, carsFar, peopleFar, scans, faces, carTex, leaf, doors, boards, ...fine] = await Promise.all([...(['props', 'vehicles', 'trees', 'people', 'vehicles_far', 'people_far'].map((x) => T(model(x)))) as [Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>],
-      Promise.all(SCANS.map(async (x) => { const [a, b] = await Promise.all([T(tex('t-' + x, { tile: true })), T(tex('n-' + x, { tile: true, data: true }))]); return [x, a, b] as const; })), Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => T(tex('person-' + i)))), Promise.all([T(tex('vehicles')), T(tex('vehicles_m', { data: true })), T(tex('vehicles_e'))]), T(tex('foliage')), T(tex('signs', { data: true, uv1: true })), T(tex('boards')), ...DETAIL.map((x) => T(tex('d-' + x, { data: true })))] as const);
+      Promise.all(SCANS.map((x) => T(tex('t-' + x, { tile: true })))), Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => T(tex('person-' + i)))), Promise.all([T(tex('vehicles')), T(tex('vehicles_m', { data: true })), T(tex('vehicles_e'))]), T(tex('foliage')), T(tex('signs', { data: true, uv1: true })), T(tex('boards')), ...DETAIL.map((x) => T(tex('d-' + x, { data: true })))] as const);
     this.grains = await grain; this.scans(); world.uSigns.value = signs(this.small);
-    const kit = this.kit; for (const [x, a, b] of scans) { kit.tex['t-' + x] = a; kit.tex['n-' + x] = b; } doors.channel = 0; doors.anisotropy = 8; kit.tex.signs = doors; kit.tex.boards = boards; this.grain = DETAIL.map((x, i) => [x, fine[i]]); this.reliefs();
+    const kit = this.kit; SCANS.forEach((x, i) => (kit.tex['t-' + x] = scans[i])); doors.channel = 0; doors.anisotropy = 8; kit.tex.signs = doors; kit.tex.boards = boards; this.grain = DETAIL.map((x, i) => [x, fine[i]]); this.reliefs();
     this.softLight();
     this.shared = { cars: one(cars), carsFar: one(carsFar), people: one(people), peopleFar: one(peopleFar), trees: one(trees), carTex, leaf, faces, props: { ...one(props), ...one(people) } };
     this.cube = new THREE.WebGLCubeRenderTarget(this.small ? 256 : 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -126,7 +126,7 @@ export class Stage {
   private sheets(f: Files) { return [...Object.values(f.T), ...f.H.flatMap((x) => [x.house, x.film, x.felt])]; }
   private leave() {
     const old = this.built; if (!old) return; this.clearRoute(); this.window.show = false; this.halls.forEach((h) => { this.scene.remove(h.group); h.dispose(); }); this.halls.clear(); this.hall = undefined;
-    this.town.dispose(); this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearSurfaces(); clearInside(); this.toss(old); this.street0?.dispose(); this.street0 = undefined; this.mirror?.dispose(); this.mirror = undefined; this.mixed.forEach((x) => x.t?.dispose()); this.mixed = []; this.coming.delete(old.c.id); this.built = undefined;
+    this.town.dispose(); this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearInside(); this.toss(old); this.street0?.dispose(); this.street0 = undefined; this.mirror?.dispose(); this.mirror = undefined; this.mixed.forEach((x) => x.t?.dispose()); this.mixed = []; this.coming.delete(old.c.id); this.built = undefined;
     this.outside = new THREE.Group(); this.lid = new THREE.Group(); this.lobby = new THREE.Group(); this.rings = []; this.words = []; this.signT = -10; this.lidT = this.lidTo = 0; this.fade.value = 1; light.uSign.value = 0;
   }
   private build({ c, mall, T, bin, map, place, H }: Files) {
@@ -164,7 +164,7 @@ export class Stage {
   private moving = false; private soft?: THREE.WebGLRenderTarget;
   /** Even light from a plain room, for whatever stands indoors. */
   /** Relief of cloth, leather and metal, worked out on the graphics chip. */ private grain: [string, THREE.Texture][] = []; private worked: Record<string, THREE.WebGLRenderTarget> = {};
-  private reliefs() { for (const [x, t] of this.grain) { this.worked[x] = relief(this.renderer, t, this.small ? 4 : 8, this.worked[x]); this.kit.tex['d-' + x] = this.worked[x].texture; } }
+  private reliefs() { for (const [x, t] of this.grain) { this.worked[x] = relief(this.renderer, t, this.small ? 4 : 8, this.worked[x]); this.kit.tex['d-' + x] = this.worked[x].texture; this.pictures.rest(t); } }
   private softLight() { const pm = new THREE.PMREMGenerator(this.renderer), old = this.soft, had = this.kit.soft.value; this.soft = pm.fromScene(new RoomEnvironment(), 0.04); this.kit.soft.value = this.soft.texture; pm.dispose(); this.scene.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap === had) m.envMap = this.soft!.texture; }); old?.dispose(); }
   /** Daylight and lamplight of each part, mixed on the graphics chip. */ private mixed: { s: THREE.Texture; l: THREE.Texture; size: number; to: { value: THREE.Texture | null }; ground?: { posts: number[][]; feet: number[][] }; t?: THREE.WebGLRenderTarget }[] = [];
   private mix() { for (const x of this.mixed) { x.t?.dispose(); x.t = mix2(this.renderer, x.s, x.l, x.size, x.ground); x.to.value = x.t.texture; if (x.ground) world.uSite.value = x.t.texture; this.pictures.rest(x.s); this.pictures.rest(x.l); } }
