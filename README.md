@@ -32,7 +32,7 @@ It carries a test signature. Google Play needs your own key, which must never be
 | Path | What |
 |---|---|
 | `shared/cinemas.json` | Every cinema: place, halls, seats, colours, price. Read by Blender, the app and the server, so all three always agree. |
-| `blender/` | Everything seen in 3D (`pip install bpy`). `mall`: Century. `venue`: the other six fronts. `halls`: auditoriums. `city`: the map of Addis. `seat`, `people`, `vehicles`, `trees`: models. `town`: streets and buildings from map data. `textures`: scanned surfaces. `film*`: screen loops. |
+| `blender/` | Everything seen in 3D (`pip install bpy`). `mall`: Century. `venue`: the other six fronts. `halls`: auditoriums. `city`: the map of Addis. `lobby`: entrance floors, posters. `detail`: fine relief of cloth, leather and metal. `seat`, `people`, `vehicles`, `trees`: models. `town`: streets and buildings from map data. `textures`: scanned surfaces. `film*`: screen loops. |
 | `src/three/` | `stage` cameras, split view and moving between cinemas, `city` the map of Addis, `hall` seats and audience, `film` projector, `town` the real neighbourhood, `surface` materials, `shaders` light. |
 | `src/app.ts` | Every screen and the flow between them. |
 | `src/lib/` | Layout, view scoring, Ethiopian time, programme, booking client. |
@@ -49,4 +49,4 @@ It carries a test signature. Google Play needs your own key, which must never be
 ## Credits
 
 Map data © OpenStreetMap contributors, and Overture Maps with Google and Microsoft building outlines, under the Open Database License.
-Surfaces from Poly Haven and people from MakeHuman, both CC0. Type: Archivo and Noto Sans Ethiopic, SIL Open Font License.
+Surfaces from Poly Haven (indoors: rough linen, hessian 380, poly wool herringbone, polar fleece, leather white) and people from MakeHuman, both CC0. Posters and snack boards are drawn in `blender/lobby.py`. Film response after AgX by B. Wrensch, MIT. Type: Archivo and Noto Sans Ethiopic, SIL Open Font License.

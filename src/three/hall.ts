@@ -47,7 +47,7 @@ export class HallModel {
     this.screenMat = new THREE.ShaderMaterial({
       uniforms: { uFilm: light.uFilm, uOn: { value: 1 }, uHouse: { value: 1 }, uFilmGain: light.uFilmGain, uTime: light.uTime }, vertexShader: 'varying vec2 v; varying vec3 vE; void main(){ v = uv; vec4 e = modelViewMatrix*vec4(position,1.); vE = e.xyz; gl_Position = projectionMatrix*e; }',
       // a real sheet: fine holes, a hot middle, and house light greying the blacks
-      fragmentShader: `uniform sampler2D uFilm; uniform float uOn, uFilmGain, uHouse, uTime; varying vec2 v; varying vec3 vE; ${TONE} ${DEVELOP} void main(){ vec3 c = textureLod(uFilm, v, 0.).rgb*min(uFilmGain,1.15)*uOn; vec2 m = (v - .5)*vec2(1., .6), q = v*vec2(${(w / 0.012).toFixed(0)}., ${(h / 0.012).toFixed(0)}.); c = mix(c*c*(1.9 - .9*c) + c*1.3, c*1.15, uHouse)*(1.05 - .42*dot(m, m)); c += (vec3(.030,.028,.025)*uHouse + .0012)*uOn;
+      fragmentShader: `uniform sampler2D uFilm; uniform float uOn, uFilmGain, uHouse, uTime; varying vec2 v; varying vec3 vE; ${TONE} ${DEVELOP} void main(){ vec3 c = textureLod(uFilm, v, 0.).rgb*min(uFilmGain,1.15)*uOn; vec2 m = (v - .5)*vec2(1., .6), q = v*vec2(${(w / 0.012).toFixed(0)}., ${(h / 0.012).toFixed(0)}.); c = mix(c*c*(2.4 - 1.1*c) + c*.8, c*1.15, uHouse)*(1.05 - .42*dot(m, m)); c += (vec3(.030,.028,.025)*uHouse + .0012)*uOn;
         float f = max(fwidth(q.x), fwidth(q.y)); c *= 1. - .30*(1. - smoothstep(.10, .22, length(fract(q) - .5)))*clamp(1. - f*1.6, 0., 1.); float k = vE.z*vE.z/dot(vE, vE); c *= mix(1., k*k, .30); c = pow(clamp(c, 0., 1.), vec3(1./2.2)); gl_FragColor = vec4(c + (hash(gl_FragCoord.xy + floor(mod(uTime, 7.)*12.)) - .5)*.014, 1.); }`,
     });
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.screenMat); screen.position.set(0, hall.screenY + h / 2, 0.08); this.group.add(screen);
@@ -79,7 +79,7 @@ export class HallModel {
   /** Full detail goes to the chairs and people around you, the rest of the hall is lighter. */
   /** Whether the viewer has turned round. Until then nothing behind them is drawn. */ private around = false; look(v: boolean) { if (v !== this.around) { this.around = v; const p = this.at.clone(); this.at.set(0, -99, 0); this.focus(p); } }
   focus(p: THREE.Vector3) {
-    if (p.distanceToSquared(this.at) < 0.09) return; this.at.copy(p); const step = (x: number, z: number) => { const d = (x - p.x) ** 2 + (z - p.z) ** 2 * (z > p.z ? 2.5 : 0.55); return d < 9.5 ? 0 : d < 62 ? 1 : 2; }; const seen = (z: number) => this.around || z < p.z + 1.6;
+    if (p.distanceToSquared(this.at) < 0.09) return; this.at.copy(p); const step = (x: number, z: number) => { const d = (x - p.x) ** 2 + (z - p.z) ** 2 * (z > p.z ? 2.5 : 0.55); return d < 5.5 ? 0 : d < 30 ? 1 : 2; }; const seen = (z: number) => this.around || z < p.z + 1.6;
     const S: [THREE.Matrix4, number][][] = [[], [], []]; this.seats.forEach((s, i) => { if (seen(s.z)) { const k = step(s.x, s.z); S[!k && S[0].length >= NEAREST ? 1 : k].push([this.place[i], i]); } }); this.fill(this.fine, S[0]); this.fill(this.rough, S[1]); this.fill(this.less, S[2]);
     this.people.forEach((m, k) => { const G: [THREE.Matrix4, number][][] = [[], [], []]; for (const g of this.guests) { const s = this.seats[g.i]; if (g.k === k && seen(s.z)) { const l = step(s.x, s.z); G[!l && G[0].length >= NEAREST ? 1 : l].push([g.m, g.seed]); } } G.forEach((l, i) => this.fill(m[i + 1], l)); });
   }

@@ -7,10 +7,10 @@ import type { Cinema } from '../lib/layout';
 /** The entrance floor. d: relief sheet, m: its size in metres, b: depth, v: how much height darkens, g: larger unevenness, r: roughness, f: mirror strength. glow: gives light itself. */
 type Stuff = { c?: string; d?: string; m?: number; b?: number; v?: number; g?: number; r?: number; f?: number; glow?: number };
 const STUFF: Record<string, Stuff> = {
-  floor: { d: 't-tiles', m: 3.4, r: 0.05, f: 0.045 }, wall: { d: 'd-leather', m: 0.7, b: 0.4, v: 0.14, g: 0.1 }, cut: { c: '#1b1a1f', d: 'd-leather', m: 0.9, b: 0.5, v: 0.5, g: 0.3 }, rug: { d: 'd-pile', m: 0.32, b: 1.7, v: 0.9, g: 0.14 }, slat: { d: 't-wood', m: 1.3, r: 0.32, f: 0.045 }, top: { d: 't-concrete', m: 1.4, r: 0.1, f: 0.05 },
+  floor: { d: 't-tiles', m: 3.4, r: 0.13, f: 0.045 }, wall: { d: 'd-leather', m: 0.7, b: 0.4, v: 0.14, g: 0.1 }, cut: { c: '#4a474d', d: 'd-leather', m: 0.9, b: 0.5, v: 0.5, g: 0.3 }, rug: { d: 'd-pile', m: 0.32, b: 1.7, v: 0.9, g: 0.14 }, slat: { d: 't-wood', m: 1.3, r: 0.32, f: 0.045 }, top: { d: 't-concrete', m: 1.4, r: 0.1, f: 0.05 },
   brass: { c: '#a07c40', d: 'd-brush', m: 0.3, b: 0.2, v: 0.2, r: 0.2, f: 0.5 }, steel: { c: '#8b8e92', d: 'd-brush', m: 0.3, b: 0.2, v: 0.2, r: 0.25, f: 0.45 }, black: { c: '#17171a', d: 'd-leather', m: 0.2, b: 0.2, v: 0.15, r: 0.35, f: 0.045 }, skirt: { c: '#211e1c', d: 'd-leather', m: 0.3, r: 0.3, f: 0.04 }, door: { c: '#2b2523', d: 't-wood', m: 1.6, r: 0.35, f: 0.04 },
   sofa: { d: 'd-wool', m: 0.16, b: 1.1, v: 0.8, g: 0.2 }, cush: { d: 'd-linen', m: 0.16, b: 1, v: 0.7, g: 0.2 }, rope: { d: 'd-velvet', m: 0.1, b: 0.8, v: 0.6 }, corn: { c: '#e9cd84', d: 'd-pile', m: 0.12, b: 1.6, v: 1 }, red: { c: '#8e1f18', d: 'd-leather', m: 0.3, b: 0.1, r: 0.22, f: 0.045 }, cup: { c: '#cfc8bc', r: 0.4, f: 0.04 }, bottle: { c: '#3a1d10', r: 0.08, f: 0.06 }, leaf: { c: '#2f4a2a', r: 0.12, f: 0.05 },
-  menu: { glow: 1.05 }, poster: { glow: 0.95 }, cove: { c: '#ffcb92', glow: 3.4 }, chill: { c: '#dbe8f6', glow: 1.0 }, bulb: { c: '#ffdcae', glow: 6 }, till: { c: '#6f8fb4', glow: 0.5 },
+  menu: { glow: 1.4 }, poster: { glow: 1.5 }, cove: { c: '#ffcb92', glow: 3.4 }, chill: { c: '#dbe8f6', glow: 1.0 }, bulb: { c: '#ffdcae', glow: 6 }, till: { c: '#6f8fb4', glow: 0.5 },
 };
 export interface Lounge { cinema: Cinema; light: THREE.Texture; tex: Record<string, THREE.Texture>; /** Which hall is chosen, and the colour of its film. */ rings: Record<string, THREE.IUniform>; n: number }
 export function lounge(name: string, o: Lounge) {
@@ -30,7 +30,7 @@ export function lounge(name: string, o: Lounge) {
         float pool; vec3 hue = ringHue(), ring = ringLight(vL, hue, pool);
         ${s.glow ? `${picture ? 'a = pow(texture2D(tD, vUv).rgb, vec3(1.)); vec2 e = fract(vUv*vec2(4., ' + (name === 'menu' ? '8.' : '2.6667') + ')); a *= .82 + .30*(1. - length(e - .5)); a = a + .012;' : ''} c = a*${f1(s.glow)}*(.6 + .4*abs(dot(N, V)));` : `
         ${scan ? `vec3 d = texture2D(tD, vUv*${f1(1 / (s.m ?? 1))}).rgb; a = uCol*mix(vec3(1.), d*2.5, ${floor ? '.75' : '.85'});` : `vec4 d = texture2D(tD, vUv*${f1(1 / (s.m ?? 1))}), g = texture2D(tD, vUv*${f1(0.083 / (s.m ?? 1))} + .37); n = normalize(N + (T*(d.r - .5) + B*(d.g - .5))*${f1((s.b ?? 0) * 2)}); a = uCol*(1. + (d.b - .5)*${f1(s.v ?? 0)})*(1. + (g.b - .5)*${f1((s.g ?? 0) * 2.4)});`}
-        vec3 lit = texture2D(lightMap, vLm).rgb*8.*clamp(1. + 1.2*dot(n - N, vec3(.4,.6,.5)), .5, 1.6); lit = lit*mix(vec3(1.), hue*1.3 + .35, .05 + .15*clamp(pool, 0., 1.)) + hue*pool*.10 + ring*.28;
+        vec3 lit = texture2D(lightMap, vLm).rgb*12.*clamp(1. + 1.2*dot(n - N, vec3(.4,.6,.5)), .5, 1.6)${name === 'cut' ? ' + vec3(.62,.58,.66)*max(N.y, .3)' : ''}; lit = lit*mix(vec3(1.), hue*1.3 + .35, .05 + .15*clamp(pool, 0., 1.)) + hue*pool*.10 + ring*.28;
         float nv = max(dot(n, V), 0.), F = pow(1. - nv, 5.); c = a*lit;
         ${r < 1 ? `float f = mix(${f1(s.f ?? 0.04)}, 1., F*${f1(1 - r * 0.7)}); c = c*(1. - f*.8) + ${(s.f ?? 0) > 0.3 ? 'a*2.2*' : ''}f*(room(vL, reflect(-V, n), ${f1(r * r)}) + lit*.12);` : 'c += a*lit*pow(1. - nv, 3.)*.5;'}`}
         gl_FragColor = expose(c, vE); }` });

@@ -115,7 +115,8 @@ def popcorn(x):
     g = [[(a + .04 + (b - a - .08) * i / N, y + 1.235 + max(0, .30 * math.sin(math.pi * min(1, max(0, i / N))) ** .5 * math.sin(math.pi * j / 8 * .85 + .35) + q.uniform(-.022, .022)), z0 + .04 + (z1 - z0 - .08) * j / 8) for j in range(9)] for i in range(N + 1)]
     for i in range(N):
         for j in range(8): m.poly([g[i][j], g[i][j + 1], g[i + 1][j + 1]], M['corn']); m.poly([g[i][j], g[i + 1][j + 1], g[i + 1][j]], M['corn'])
-    for _ in range(26): i, j = q.randrange(1, N), q.randrange(1, 8); c = g[i][j]; s = q.uniform(.012, .02); m.box(c[0] - s, c[0] + s, c[1] - s * .3, c[1] + s * 1.3, c[2] - s, c[2] + s, M['corn'], 'b')
+    for _ in range(110):       # single kernels, each its own lump
+        i, j = q.randrange(0, N + 1), q.randrange(0, 9); c = g[i][j]; e = q.uniform(.010, .019); o_ = (c[0] * .94 + x * .06 + q.uniform(-.02, .02), c[1] + e * .4, c[2] * .94 + (z0 + z1) * .03 + q.uniform(-.02, .02)); T = [tuple(o_[k] + d[k] * e * q.uniform(.7, 1.3) for k in range(3)) for d in ((1, 0, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1), (0, 1, 0))]; [m.poly([T[k], T[4], T[(k + 1) % 4]][::-1], M['corn']) for k in range(4)]
     m.cyl(x, (z0 + z1) / 2, y + 1.60, y + 1.74, .12, M['steel'], 14, .14); m.cyl(x, (z0 + z1) / 2, y + 1.74, y + 1.86, .012, M['steel'], 6, cap=False)
 popcorn(-cw + 1.0)
 if cw > 5: popcorn(cw - 1.3)
