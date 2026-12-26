@@ -35,13 +35,13 @@ export class App {
     try { await this.stage.load(FILMS.map((f) => f.id), import.meta.env.BASE_URL + 'assets/', paint); }
     catch (e) { console.error(e); loader.replaceChildren(el('p', {}, t().failed), el('button', { class: 'cta', onclick: () => location.reload() }, t().retry)); return; }
     this.settle(); this.stage.projector.onTick = () => fx.countdown(); this.stage.projector.onLeaderEnd = () => { room(1); this.reel?.play(!soundOn()); };
-    this.input(); this.go('city'); this.stage.toCity(this.cinema.id, true); this.stage.start(); await wait(150); loader.classList.add('gone'); setTimeout(() => loader.remove(), 900);
-    this.stage.onSlow = () => document.body.classList.add('lite'); touchLight(); addEventListener('resize', () => { this.measure(); polish(this.ui); });
+    this.stage.onSlow = (lite) => document.body.classList.toggle('lite', lite); this.input(); this.go('city'); this.stage.toCity(this.cinema.id, true); this.stage.start(); await wait(150); loader.classList.add('gone'); setTimeout(() => loader.remove(), 900);
+    touchLight(); addEventListener('resize', () => { this.measure(); polish(this.ui); });
   }
 
   // ---- moving between places -------------------------------------------
   go(s: Screen) {
-    if (s !== this.screen) { this.trip.move(); this.busy = false; } this.screen = s; document.body.dataset.screen = s; const v = { loading: () => el('div'), city: () => this.vCity(), street: () => this.vStreet(), programme: () => this.vProgramme(), seats: () => this.vSeats(), sit: () => this.vSit(), details: () => this.vDetails(), ticket: () => this.vTicket(), way: () => this.vWay(), tickets: () => this.vTickets() }[s]();
+    if (s !== this.screen) { this.trip.move(); this.busy = false; } this.screen = s; this.stage.settle(s === 'tickets' ? 900 : s === 'ticket' ? 12000 : 0); this.feel(); document.body.dataset.screen = s; const v = { loading: () => el('div'), city: () => this.vCity(), street: () => this.vStreet(), programme: () => this.vProgramme(), seats: () => this.vSeats(), sit: () => this.vSit(), details: () => this.vDetails(), ticket: () => this.vTicket(), way: () => this.vWay(), tickets: () => this.vTickets() }[s]();
     if (s !== 'sit') this.closeReel(); const old = this.ui.firstElementChild; v.classList.add('view', 'v-' + s); const panel = v.querySelector<HTMLElement>('.slab'), was = old?.querySelector<HTMLElement>('.slab'); panel?.prepend(el('i', { class: 'skin' })); this.ui.prepend(v);
     if (panel) morph(panel, was?.getBoundingClientRect()); if (old) { if (panel) was?.classList.add('kept'); old.classList.add('out'); old.setAttribute('inert', ''); setTimeout(() => old.remove(), 380); } polish(v); this.measure();
   }
@@ -302,8 +302,11 @@ export class App {
     let g = 1; this.stage.onFrame = (dt) => { g += (this.gainTo - g) * (1 - Math.exp(-dt * 2.5)); this.stage.filmGain(g); if (this.screen === 'city') this.pins?.(); this.reel?.place(this.stage.onScreen(Trailer.W, Trailer.H)); };
   }
   private sensors() {
-    if (this.gyro) return; this.gyro = { x: 0, y: 0 }; const b = this.gyro; let first = true;
+    if (this.gyro) return; this.gyro = { x: 0, y: 0 }; document.addEventListener('visibilitychange', () => this.feel()); const b = this.gyro; let first = true;
     const on = (e: DeviceOrientationEvent) => { if (e.gamma == null || e.beta == null) return; if (first) { b.x = e.gamma; b.y = e.beta; first = false; } b.x += (e.gamma - b.x) * 0.01; b.y += (e.beta - b.y) * 0.01; const c = (v: number) => Math.max(-1, Math.min(1, v / 14)); this.stage.lean(c(e.gamma - b.x), c(e.beta - b.y)); }; // the centre drifts to however you hold the phone
-    const O = (window as any).DeviceOrientationEvent; if (O?.requestPermission) O.requestPermission().then((r: string) => r === 'granted' && addEventListener('deviceorientation', on)).catch(() => {}); else addEventListener('deviceorientation', on);
+    const O = (window as any).DeviceOrientationEvent, ready = () => { this.swayed = on; this.feel(); }; if (O?.requestPermission) O.requestPermission().then((r: string) => r === 'granted' && ready()).catch(() => {}); else ready();
   }
+  private swayed?: (e: DeviceOrientationEvent) => void;
+  /** The tilt sensor runs only while there is a room to look around in. */
+  private feel() { const f = this.swayed; if (!f) return; removeEventListener('deviceorientation', f); if (!document.hidden && this.screen !== 'tickets' && this.screen !== 'ticket') addEventListener('deviceorientation', f); }
 }

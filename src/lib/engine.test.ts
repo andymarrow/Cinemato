@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Loop } from './loop.ts';
+import { Loop, Pace } from './loop.ts';
+import { Quality } from './quality.ts';
 import { Trip } from './trip.ts';
 import { Attempt } from './attempt.ts';
 import { store } from './store.ts';
@@ -32,3 +33,14 @@ test('storage that is switched off does not stop anything', () => {
   Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('denied'); }, configurable: true }); assert.equal(store.get('nothing'), null); assert.equal(store.set('k', '[1]'), false); assert.deepEqual(store.read('k', []), [1]); store.drop('k'); assert.deepEqual(store.read('k', [2]), [2]);
   Object.defineProperty(globalThis, 'localStorage', { value: undefined, writable: true, configurable: true });
 });
+test('pictures come evenly on every display: sixty a second when it matters, thirty when nothing moves', () => {
+  for (const [hz, rate, want] of [[60, 60, 60], [90, 60, 90], [120, 60, 60], [144, 60, 72], [60, 30, 30], [90, 30, 30], [120, 30, 30]]) { const p = new Pace(); let n = 0, sum = 0; for (let i = 0; i < hz * 10; i++) { const g = p.due(1 / hz + (i % 2 ? 0.0004 : -0.0004), rate); if (g && i >= 40) { n++; sum += g; } } assert.ok(Math.abs(n / (10 - 40 / hz) - want) < 2, `${hz} at ${rate}: ${n}`); assert.ok(Math.abs(sum - (10 - 40 / hz)) < 0.1); }
+});
+/** A phone whose pictures take cost(level) milliseconds. */
+const drive = (cost: (level: number) => number, seconds: number, start = 0, last = 6) => { const seen: number[] = []; let kept = -1, t = 0; const q = new Quality(last, start, (l, sure) => { seen.push(l); if (sure) kept = l; }); const run = (s: number, c = cost) => { const end = t + s * 1000; while (t < end) { const ms = c(q.level); t += ms; q.picture(ms, t); } }; run(seconds); return { q, seen, run, kept: () => kept, hiccup: () => { t += 1800; q.picture(1800, t); } }; };
+test('one long hiccup costs a good phone nothing', () => { const p = drive(() => 16.7, 5); for (let i = 0; i < 6; i++) { p.hiccup(); p.run(5); } assert.equal(p.q.level, 0); assert.deepEqual(p.seen, []); });
+test('a phone that saves its battery keeps its looks', () => { const p = drive(() => 33.3, 14); assert.equal(p.q.level, 0); assert.ok(p.seen.length <= 3, String(p.seen)); p.run(60); assert.ok(p.seen.length <= 3); });
+test('a weak phone settles on the best level it can keep up with, glass first', () => {
+  assert.equal(drive((l) => (l >= 1 ? 16.7 : 30), 15).q.level, 1); const p = drive((l) => (l >= 4 ? 16.7 : 34 - l * 2), 15); assert.equal(p.q.level, 4); assert.equal(p.kept(), 4); assert.equal(drive(() => 60, 12).q.level, 0); assert.equal(drive((l) => 90 - l * 11, 20).q.level, 6);
+});
+test('with room to spare it tries one step back up, and does not insist', () => { const p = drive((l) => (l >= 2 ? 16.7 : 30), 70, 3); assert.equal(p.q.level, 2); const n = p.seen.length; p.run(60); assert.equal(p.seen.length, n); assert.equal(drive(() => 16.7, 90, 2).q.level, 0); });

@@ -9,7 +9,9 @@ import { Projector } from './film';
 import { HallModel, FAR, NEAR } from './hall';
 import { screen, sides, town, glass, type Place, type TownMap } from './town';
 import { City } from './city';
-import { Loop } from '../lib/loop';
+import { Loop, Pace } from '../lib/loop';
+import { Quality } from '../lib/quality';
+import { store } from '../lib/store';
 import { CINEMAS, LOBBY_Z, EYE, aisleTo, cinemaOf, dims, type Cinema, type CinemaId, type Hall, type HallId, type Seat } from '../lib/layout';
 
 type Meshes = THREE.Mesh[];
@@ -33,14 +35,14 @@ export class Stage {
   free: Rect = { x: 0, y: 0, w: 1, h: 1 };
   /** Where the seat view is drawn. Grows from a window to the whole display. */
   window: { from: Rect; to: Rect; t: number; dur: number; show: boolean } = { from: { x: 0, y: 0, w: 0, h: 0 }, to: { x: 0, y: 0, w: 0, h: 0 }, t: 1, dur: 0.6, show: false };
-  onFrame?: (dt: number) => void; /** The phone cannot keep up: time to simplify the glass. */ onSlow?: () => void; private lite = false; /** Middle of the seat view that no panel covers, in pixels from its centre. */ clear = { x: 0, y: 0 }; private shift = { x: 0, y: 0 }; reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  onFrame?: (dt: number) => void; /** The phone cannot keep up: time to simplify the glass. */ onSlow?: (lite: boolean) => void; /** Middle of the seat view that no panel covers, in pixels from its centre. */ clear = { x: 0, y: 0 }; private shift = { x: 0, y: 0 }; reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   private lid = new THREE.Group(); private fade = { value: 1 }; private glassMat = glass(null); private rings4: Record<string, THREE.IUniform> = {}; private kit: Kit = { tex: {}, env: { value: null }, soft: { value: null } }; private lidT = 0; private lidTo = 0;
   private outside = new THREE.Group(); private town!: ReturnType<typeof town>; private rings: THREE.Mesh[] = []; private words: THREE.Mesh[] = []; private signT = -10;
   private from: Pose = { p: v3(20, 26, 96), t: v3(-20, 88, 0), fov: 44 }; private pose: Pose = { p: this.from.p.clone(), t: this.from.t.clone(), fov: 44 }; private goal: () => Pose = () => this.pose; private k = 1; private dur = 1; private arc = 0; private done?: () => void;
   private off = { x: 0, y: 0, tx: 0, ty: 0 }; private centre = { x: 0, y: 0 };
   private eye = v3(); private eyeTo = v3(); private look = { yaw: 0, pitch: 0, ty: 0, tp: 0, zoom: 1 }; private aim = v3(); private aimTo = v3(); private tilt = { x: 0, y: 0, tx: 0, ty: 0 };
-  private hall?: HallModel; private route?: THREE.Group; private routeT = 0; private running = true; private slow = 0; private pr = 1; private fps = 0;
+  private hall?: HallModel; private route?: THREE.Group; private routeT = 0; private running = true; private pr = 1;
   zoom = { k: 1, x: 0, z: 0, tk: 1, tx: 0, tz: 0 };
 
   constructor(public canvas: HTMLCanvasElement) {
@@ -49,9 +51,10 @@ export class Stage {
     this.wide.layers.enable(FAR); this.wide.layers.enable(OUT); this.eyes.layers.enable(NEAR);
     canvas.addEventListener('webglcontextlost', () => this.lost()); canvas.addEventListener('webglcontextrestored', () => void this.found()); if (import.meta.env.PROD) this.renderer.debug.checkShaderErrors = false;
     addEventListener('resize', () => this.resize()); this.resize();
-    document.addEventListener('visibilitychange', () => { this.running = !document.hidden; if (document.hidden) this.loop.stop(); else this.loop.start(); });
+    document.addEventListener('visibilitychange', () => { this.running = !document.hidden; if (document.hidden) this.loop.stop(); else { this.quality.rest(performance.now() + 1000); this.nudge(); } });
+    for (const n of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(n, () => { this.touched = performance.now(); if (this.asleep && this.lull > 2000) this.nudge(); }, { passive: true, capture: true });
   }
-  resize() { this.W = innerWidth; this.H = innerHeight; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(this.W, this.H, false); }
+  resize() { if (this.asleep) this.nudge(); this.W = innerWidth; this.H = innerHeight; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(this.W, this.H, false); }
 
   cinema: Cinema = CINEMAS[0]; /** Over the city, or at a cinema. */ where: 'city' | 'cinema' = 'city'; city!: City; chosen: CinemaId = 'century'; private base = ''; private built?: Files; private coming = new Map<CinemaId, Promise<Files>>(); private shared!: { cars: Record<string, THREE.BufferGeometry>; carsFar: Record<string, THREE.BufferGeometry>; people: Record<string, THREE.BufferGeometry>; peopleFar: Record<string, THREE.BufferGeometry>; trees: Record<string, THREE.BufferGeometry>; carTex: THREE.Texture[]; leaf: THREE.Texture; faces: THREE.Texture[]; props: Record<string, THREE.BufferGeometry> }; private cube!: THREE.WebGLCubeRenderTarget; private street0?: THREE.WebGLRenderTarget;
   private small = Math.min(innerWidth, innerHeight) < 600; private modest = this.small && ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
@@ -96,7 +99,7 @@ export class Stage {
   }
   /** Clears one cinema away and builds another. */
   async open(id: CinemaId, progress?: (f: number) => void) {
-    if (this.built?.c.id === id) { progress?.(1); return; } const f = await this.fetch(id, progress); Object.assign(this.shared.props, await (this.lightly ??= this.model('light').then((l) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]))).catch(() => ({})))); this.moving = true; try { this.leave(); this.built = f; this.build(f); await this.settleIn(); } finally { this.moving = false; }
+    if (this.built?.c.id === id) { progress?.(1); return; } const f = await this.fetch(id, progress); Object.assign(this.shared.props, await (this.lightly ??= this.model('light').then((l) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]))).catch(() => ({})))); this.moving = true; try { this.leave(); this.built = f; this.build(f); await this.settleIn(); } finally { this.moving = false; this.quality.rest(performance.now() + 2000); }
   }
   private lightly?: Promise<Record<string, THREE.BufferGeometry>>; 
   private toss(f: Files) { this.sheets(f).forEach((t) => t.dispose()); }
@@ -151,7 +154,7 @@ export class Stage {
   }
   /** The phone took the graphics chip away, usually while the app was put aside. Files come back by themselves; what was baked here is baked again. */
   private lost() { this.moving = true; }
-  private async found() { try { await this.pictures.again(); this.softLight(); if (this.built) this.bakeStreet(); } catch (e) { console.error(e); } this.moving = false; }
+  private async found() { try { await this.pictures.again(); this.softLight(); if (this.built) this.bakeStreet(); } catch (e) { console.error(e); } this.moving = false; this.quality.rest(performance.now() + 2000); if (!document.hidden) this.nudge(); }
   private stand = 48;
   /** The big screen on a front plays the film you are looking at. */
   private board(g: THREE.BufferGeometry, fade: THREE.IUniform) {
@@ -167,7 +170,7 @@ export class Stage {
   private frameMat = (() => {
     const uniforms = { box: { value: new THREE.Vector4() }, r: { value: 0 } }; const mk = (inside: boolean) => new THREE.ShaderMaterial({ uniforms, depthFunc: THREE.AlwaysDepth, colorWrite: !inside, vertexShader: `void main(){ gl_Position = vec4(position.xy, ${inside ? '-1.' : '1.'}, 1.); }`, fragmentShader: `uniform vec4 box; uniform float r; void main(){ vec2 q = abs(gl_FragCoord.xy - box.xy) - box.zw + r; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; if (d ${inside ? '>' : '<='} 0.) discard; gl_FragColor = vec4(.027, .024, .039, 1.); }` });
     const a = mk(true), g = new THREE.PlaneGeometry(2, 2); for (const m of [a, mk(false)]) { const o = new THREE.Mesh(g, m); o.frustumCulled = false; this.frameScene.add(o); } return a; })();
-  start() { this.loop.start(); }
+  start() { this.apply(this.quality.level); this.nudge(); }
 
   // ---- shots -------------------------------------------------------------
   /** Distance at which a box w by h metres fills the free part of the display. */
@@ -280,12 +283,24 @@ export class Stage {
 
   // ---- frame -------------------------------------------------------------
   private loop = new Loop((s) => this.frame(s));
+  private pace = new Pace(); private touched = 0; private asleep = false; private lull = 0; private since = 0;
   private frame(raw: number) {
-    if (!this.running) return; this.tick(Math.min(raw, 0.05));
-    // hold a smooth frame rate: give up sharpness before smoothness
-    this.fps = damp(this.fps || 60, 1 / Math.max(raw, 0.004), 1.2, raw); this.slow = this.fps < 47 ? this.slow + raw : 0;
-    if (this.slow > 1.6) { if (!this.lite && this.pr <= 1.5) { this.lite = true; this.onSlow?.(); } else if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.25); this.resize(); } this.slow = 0; this.fps = 60; }
+    if (!this.running || this.moving) return; const now = performance.now(), rate = this.rate(now); if (!rate) { this.asleep = true; this.loop.stop(); return; } const s = this.pace.due(raw, rate); if (!s) return;
+    if (rate === 60) this.quality.picture(s * 1000, now); this.tick(Math.min(s, 0.05));
   }
+  /** Lets the picture hold still after so many milliseconds: a short time for a covered display, whatever happens on it; a long one counts from the last touch. 0: never. */
+  settle(ms: number) { this.lull = ms; this.nudge(); }
+  /** Draw again, at least for a moment. */
+  private nudge() { this.since = performance.now(); this.asleep = false; if (this.running) this.loop.start(); }
+  /** Pictures a second worth drawing now: all of them while something moves under your hand, half when you only watch, none when nobody can see them. */
+  private rate(now: number) {
+    const idle = now - Math.max(this.touched, this.since); if (this.lull && (this.lull > 2000 ? idle : now - this.since) > this.lull) return 0; if (idle < 3000) return 60;
+    const o = this.orbit, w = this.window, t = this.tilt; return this.k < 1 || (w.show && w.t < 1) || this.lidT !== this.lidTo || this.projector.leader >= 0 || (this.route && this.walk() < 1) || (this.signT > -5 && this.signT < 3) || Math.abs(o.y - o.ty) + Math.abs(o.p - o.tp) + Math.abs(o.z - o.tz) > 0.004 || Math.abs(t.x - t.tx) + Math.abs(t.y - t.ty) > 0.08 || (w.show && this.eye.distanceToSquared(this.eyeTo) > 1e-4) ? 60 : 30;
+  }
+  /** Glass goes first, then detail far away, and sharpness only after that. */
+  private steps = [1.75, 1.5, 1.25, 1].filter((x) => x < Math.min(devicePixelRatio, 2) - 0.05); private plain = false;
+  private quality = new Quality(2 + this.steps.length, Number(store.get('century.level')) || 0, (n, sure) => { this.apply(n); if (sure) store.set('century.level', String(n)); });
+  private apply(n: number) { this.onSlow?.(n > 0); this.plain = n > 1; const pr = n > 2 ? this.steps[n - 3] : Math.min(devicePixelRatio, 2); if (pr !== this.pr) { this.pr = pr; this.resize(); } }
   // ---- turning the building in your hand -----------------------------------
   private reach?: Reach; private orbit = { y: 0, p: 0, z: 1, ty: 0, tp: 0, tz: 1 }; private gone!: ReturnType<typeof screen>;
   /** Drag across the display: half a turn from edge to edge, with some give at the ends. */
@@ -318,13 +333,13 @@ export class Stage {
     // the sign wakes up one segment at a time
     if (this.signT > -5) { this.signT += dt; let s = 0; this.rings.forEach((r, i) => { const t = this.signT - i * 0.085; const on = t < 0 ? 0 : t < 0.1 ? 0.35 + 0.65 * Math.sin(t * 60) ** 2 : 1; (r.material as THREE.ShaderMaterial).uniforms.on.value = on; s += on * 0.045; }); this.words.forEach((w, i) => { const t = this.signT - 1.35 - i * 0.22; const on = t < 0 ? 0 : t < 0.16 ? 0.2 + 0.8 * +(Math.sin(t * 70) > 0) : 1; (w.material as THREE.ShaderMaterial).uniforms.on.value = on; s += on * 0.21; }); light.uSign.value = s; }
     if (this.route) { this.routeT += dt; const u = this.route.userData, k = this.walk(); u.m.uniforms.k.value = k; u.dot.position.copy(u.path.getPointAt(k)); }
-    this.camera(dt); const w = this.wide; if (!full) this.town.sight.look(w);
+    this.camera(dt); const w = this.wide; if (!full) this.town.sight.look(w, this.plain);
     const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear();
     // the seat's own view
     if (this.window.show) {
       const wd = this.window; wd.t = Math.min(1, wd.t + dt / wd.dur); const q = this.windowRect(); const l = this.look; l.yaw = damp(l.yaw, l.ty, 11, dt); l.pitch = damp(l.pitch, l.tp, 11, dt);
       const s = this.reduced ? 60 : 8.5; this.eye.set(damp(this.eye.x, this.eyeTo.x, s, dt), damp(this.eye.y, this.eyeTo.y, s, dt), damp(this.eye.z, this.eyeTo.z, s, dt)); this.aim.lerp(this.aimTo, 1 - Math.exp(-s * dt));
-      this.hall!.closeUp(wd.to.w >= this.W - 1 && wd.to.h >= this.H - 1); this.hall!.look(Math.abs(l.yaw) > 0.75 || Math.abs(l.pitch) > 0.8);
+      this.hall!.closeUp(!this.plain && wd.to.w >= this.W - 1 && wd.to.h >= this.H - 1); this.hall!.look(Math.abs(l.yaw) > 0.75 || Math.abs(l.pitch) > 0.8);
       const c = this.eyes; c.aspect = q.w / q.h; // same sense of size everywhere: about 76 degrees across, less only when the frame is tall
       const hf = THREE.MathUtils.lerp(56, 76, THREE.MathUtils.smoothstep(c.aspect, 0.5, 1.5)); c.fov = Math.min(92, (Math.atan(Math.tan((hf * Math.PI) / 360) / c.aspect) * 360) / Math.PI) / l.zoom; const sh = this.shift; sh.x = damp(sh.x, this.clear.x, 5, dt); sh.y = damp(sh.y, this.clear.y, 5, dt); c.setViewOffset(q.w, q.h, -sh.x, -sh.y, q.w, q.h);
       this.hall?.focus(this.eye.clone().sub(this.hall.group.position)); c.position.copy(this.eye); const a = this.aim.clone().sub(this.eye); const yaw = Math.atan2(-a.x, -a.z) + l.yaw - this.tilt.x * 0.05, pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)) + l.pitch + this.tilt.y * 0.04; c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld();
