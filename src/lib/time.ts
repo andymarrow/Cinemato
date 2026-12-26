@@ -32,3 +32,7 @@ export function timeLabel(time: string, lang: Lang) {
   if (lang === 'en') return { clock: `${h % 12 || 12}:${mm}`, part: h < 12 ? 'AM' : 'PM' };
   return { clock: `${(h + 6) % 12 || 12}:${mm}`, part: h < 6 ? 'ከሌሊቱ' : h < 12 ? 'ከጠዋቱ' : h < 18 ? 'ከቀኑ' : 'ከምሽቱ' };
 }
+/** The same moment in one line, in either calendar and clock. */
+export function whenIn(day: string, time: string, lang: Lang) { const d = dateLabel(day, lang), t = timeLabel(time, lang); return lang === 'am' ? `${d.week} ${d.month} ${d.num}፣ ${t.part} ${t.clock}` : `${d.week} ${d.num} ${d.month}, ${t.clock} ${t.part}`; }
+/** ...and in the one you are not reading, so nobody arrives six hours wrong. */
+export const otherClock = (day: string, time: string, lang: Lang) => whenIn(day, time, lang === 'am' ? 'en' : 'am');

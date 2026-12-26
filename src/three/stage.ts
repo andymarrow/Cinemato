@@ -12,6 +12,8 @@ import { City } from './city';
 import { Loop, Pace } from '../lib/loop';
 import { Quality } from '../lib/quality';
 import { store } from '../lib/store';
+import { bestSide, stand, type P3 } from '../lib/above';
+import { setHour } from './outdoors';
 import { CINEMAS, LOBBY_Z, EYE, aisleTo, cinemaOf, dims, type Cinema, type CinemaId, type Hall, type HallId, type Seat } from '../lib/layout';
 
 type Meshes = THREE.Mesh[];
@@ -26,7 +28,7 @@ const damp = (a: number, b: number, l: number, dt: number) => a + (b - a) * (1 -
 
 /** How far a view may be turned either way, raised or lowered, and zoomed. */
 type Reach = { y: number; p: [number, number]; z: [number, number] };
-const STREET: Reach = { y: Math.PI / 2, p: [-0.1, 0.8], z: [0.8, 2.6] }, OPEN: Reach = { y: Math.PI / 2, p: [-0.45, 0.5], z: [0.75, 2.6] }, CITY: Reach = { y: Math.PI / 2, p: [-0.14, 0.8], z: [0.55, 2.2] };
+const STREET: Reach = { y: Math.PI / 2, p: [-0.1, 0.8], z: [0.8, 2.6] }, OPEN: Reach = { y: Math.PI / 2, p: [-0.45, 0.5], z: [0.75, 2.6] }, CITY: Reach = { y: Math.PI / 2, p: [-0.14, 0.8], z: [0.55, 2.2] }, ABOVE: Reach = { y: Math.PI / 2, p: [-0.4, 0.32], z: [0.8, 2.6] };
 
 export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); wide = new THREE.PerspectiveCamera(36, 1, 1, 3000); eyes = new THREE.PerspectiveCamera(50, 1, 0.06, 80);
@@ -73,23 +75,34 @@ export class Stage {
   };
   private file = async (name: string) => { const r = await fetch(this.base + name); if (!r.ok) throw new Error(name); return r; };
 
-  /** What every cinema uses, and the city. */
-  async load(films: string[], base: string, progress: (f: number) => void) {
-    this.base = base; const SCANS = ['pavers', 'asphalt', 'tiles', 'plaster', 'carpet', 'velvet', 'wood', 'concrete']; let n = 0, total = 0; const T = <X>(p: Promise<X>) => { total++; return p.then((x) => { progress(Math.min(1, ++n / total)); return x; }); };
-    const { tex, model, file } = this; const one = (l: Meshes) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry])), buf = (x: string) => T(file(x).then((r) => r.arrayBuffer()));
-    const [props, cars, trees, people, carsFar, peopleFar, scans, faces, carTex, leaf, S, land, blocks, roads, ground, fronts, near] = await Promise.all([...(['props', 'vehicles', 'trees', 'people', 'vehicles_far', 'people_far'].map((x) => T(model(x)))) as [Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>],
-      Promise.all(SCANS.map(async (x) => [x, await T(tex('t-' + x, { tile: true })), await T(tex('n-' + x, { tile: true, data: true }))] as const)), Promise.all([0, 1, 2, 3, 4, 5].map((i) => T(tex('person-' + i)))), Promise.all([T(tex('vehicles')), T(tex('vehicles_m', { data: true })), T(tex('vehicles_e'))]), T(tex('foliage')), Promise.all(films.map((f) => T(tex('film-' + f, { flip: true })))),
-      buf('city/land.bin'), buf('city/blocks.bin'), buf('city/roads.bin'), T(tex('city/ground')), Promise.all(CINEMAS.map((c) => T(tex(c.id + '/front', { flip: true })))), Promise.all(CINEMAS.map((c) => T(tex('city/' + c.id))))] as const);
+  /** The city alone, so that something can be seen soon. The rest follows while the person looks around. */
+  async load(films: string[], base: string, first: CinemaId, progress: (f: number) => void) {
+    this.base = base; let n = 0; const { tex, file } = this, size = { land: 1, blocks: 4, roads: 1, ground: 18, near: 1, front: 0.3, film: 0.4 }; let total = 0; const T = <X>(w: number, p: Promise<X>) => { total += w; return p.then((x) => { progress(Math.min(1, (n += w) / total)); return x; }); }, buf = (x: string, w: number) => T(w, file(x).then((r) => r.arrayBuffer()));
+    const [S, land, blocks, roads, ground, fronts, close] = await Promise.all([Promise.all(films.map((f) => T(size.film, tex('film-' + f, { flip: true })))), buf('city/land.bin', size.land), buf('city/blocks.bin', size.blocks), buf('city/roads.bin', size.roads), T(size.ground, tex('city/ground')), Promise.all(CINEMAS.map((c) => T(size.front, tex(c.id + '/front', { flip: true })))), T(size.near, tex('city/' + first))] as const);
+    this.projector = new Projector(Object.fromEntries(films.map((f, i) => [f, S[i]]))); ground.anisotropy = 8; close.anisotropy = 8; const near = CINEMAS.map((c) => (c.id === first ? close : null)); this.city = new City({ ground, land, blocks, roads, fronts, near }, this.modest);
+    this.later = async () => { for (const [i, c] of CINEMAS.entries()) if (!near[i]) { const t = await tex('city/' + c.id).catch(() => null); if (t) { t.anisotropy = 8; near[i] = t; } } };
+  }
+  private later?: () => Promise<void>; private parts?: Promise<void>; private part = 0;
+  /** What every cinema uses inside and on its street. Asked for once, waited for by whoever needs it, tried again after a lost connection. */
+  rest(): Promise<void> {
+    return (this.parts ??= this.common().then(() => { this.later?.(); }).catch((e) => { this.parts = undefined; throw e; }));
+  }
+  private async common() {
+    const SCANS = ['pavers', 'asphalt', 'tiles', 'plaster', 'carpet', 'velvet', 'wood', 'concrete']; let n = 0, total = 0; const T = <X>(p: Promise<X>) => { total++; return p.then((x) => { this.part = ++n / total; return x; }); };
+    const { tex, model } = this; const one = (l: Meshes) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]));
+    const [props, cars, trees, people, carsFar, peopleFar, scans, faces, carTex, leaf] = await Promise.all([...(['props', 'vehicles', 'trees', 'people', 'vehicles_far', 'people_far'].map((x) => T(model(x)))) as [Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>],
+      Promise.all(SCANS.map(async (x) => { const [a, b] = await Promise.all([T(tex('t-' + x, { tile: true })), T(tex('n-' + x, { tile: true, data: true }))]); return [x, a, b] as const; })), Promise.all([0, 1, 2, 3, 4, 5].map((i) => T(tex('person-' + i)))), Promise.all([T(tex('vehicles')), T(tex('vehicles_m', { data: true })), T(tex('vehicles_e'))]), T(tex('foliage'))] as const);
     const kit = this.kit; for (const [x, a, b] of scans) { kit.tex['t-' + x] = a; kit.tex['n-' + x] = b; }
-    this.projector = new Projector(Object.fromEntries(films.map((f, i) => [f, S[i]]))); this.softLight();
+    this.softLight();
     this.shared = { cars: one(cars), carsFar: one(carsFar), people: one(people), peopleFar: one(peopleFar), trees: one(trees), carTex, leaf, faces, props: { ...one(props), ...one(people) } };
-    this.cube = new THREE.WebGLCubeRenderTarget(this.small ? 256 : 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); ground.anisotropy = 8; near.forEach((x) => (x.anisotropy = 8)); this.city = new City({ ground, land, blocks, roads, fronts, near }, this.modest);
+    this.cube = new THREE.WebGLCubeRenderTarget(this.small ? 256 : 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
   private far = new Map<CinemaId, number>(); private hear = new Map<CinemaId, (f: number) => void>();
   /** Fetches a cinema ahead of time. */
   fetch(id: CinemaId, progress?: (f: number) => void): Promise<Files> {
-    if (progress) { this.hear.set(id, progress); progress(this.far.get(id) ?? 0); } const had = this.coming.get(id); if (had) return had; this.far.set(id, 0); const c = cinemaOf(id), d = id + '/', { tex, model, file } = this; let n = 0; const names = ['mall', 'site', 'lid', 'lobby', 'town', ...(id === 'century' ? ['tower', 'lid_sign'] : [])], total = names.length + 4 + c.halls.length * 3; const t = <X>(p: Promise<X>) => p.then((x) => { const k = ++n / total; this.far.set(id, k); this.hear.get(id)?.(k); return x; });
-    const job = Promise.all([t(model(d + 'mall')), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town' })))), t(file(d + 'town.bin').then((r) => r.arrayBuffer())), t(file(d + 'town.json').then((r) => r.json())), t(file(d + 'place.json').then((r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true }))]); return { h, geo, house, film }; }))])
+    if (progress) { this.hear.set(id, progress); progress(this.far.get(id) ?? 0); } const had = this.coming.get(id); if (had) return had; this.far.set(id, 0); const c = cinemaOf(id), d = id + '/', { tex, model, file } = this; let n = 0; const had0 = this.part, tell = () => { const k = (n / total + (had0 < 1 ? this.part : 1)) / 2; this.far.set(id, k); this.hear.get(id)?.(k); }, names = ['mall', 'site', 'lid', 'lobby', 'town', ...(id === 'century' ? ['tower', 'lid_sign'] : [])], total = names.length + 4 + c.halls.length * 3; const t = <X>(p: Promise<X>) => p.then((x) => { n++; tell(); return x; });
+    const beat = setInterval(tell, 250), common = this.rest().finally(() => clearInterval(beat));
+    const job = Promise.all([t(model(d + 'mall')), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town' })))), t(file(d + 'town.bin').then((r) => r.arrayBuffer())), t(file(d + 'town.json').then((r) => r.json())), t(file(d + 'place.json').then((r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true }))]); return { h, geo, house, film }; })), common])
       .then(([mall, T, bin, map, place, H]) => ({ c, mall, T: Object.fromEntries(names.map((x, i) => [x, T[i]])), bin: new Int16Array(bin), map, place, H }));
     this.coming.set(id, job); job.catch(() => this.coming.delete(id)).finally(() => this.hear.delete(id)); for (const k of this.coming.keys()) if (this.coming.size > 2 && k !== id && k !== this.built?.c.id) { this.coming.get(k)!.then((f) => this.toss(f)).catch(() => {}); this.coming.delete(k); } return job;
   }
@@ -190,7 +203,7 @@ export class Stage {
   private over = (): Pose => { const s = this.city.spot(this.chosen), wide = this.free.w > this.free.h, a = s.face.clone().applyAxisAngle(v3(0, 1, 0), 0.42), d = Math.max(this.fit(wide ? 430 : 375, 330, 38), 680) * (wide ? 1 : 0.94); return { p: s.p.clone().addScaledVector(a, d * 0.965).add(v3(0, d * (wide ? 0.25 : 0.3), 0)), t: s.p.clone().add(v3(0, s.tall * (wide ? 0.62 : 0.6), 0)), fov: 38 }; };
   /** First sight of Addis, or back up from a cinema. */
   toCity(id: CinemaId, first = false) {
-    this.where = 'city'; this.chosen = id; this.wide.near = 20; this.wide.far = 120000; this.window.show = false; const g = this.over(), s = this.city.spot(id);
+    this.where = 'city'; this.city.high = false; this.chosen = id; this.wide.near = 20; this.wide.far = 120000; this.window.show = false; const g = this.over(), s = this.city.spot(id);
     this.pose = first ? { p: v3(s.p.x + 1500, 5200, s.p.z + 8200), t: v3(s.p.x - 200, 0, s.p.z - 1800), fov: 44 } : { p: s.p.clone().addScaledVector(s.face, 330).add(v3(0, 90, 0)), t: g.t.clone(), fov: 40 }; return this.fly(this.over, first ? 4.6 : 2.2, 0, CITY);
   }
   choose(id: CinemaId) { const a = this.city.spot(this.chosen).p, b = this.city.spot(id).p, d = a.distanceTo(b); this.chosen = id; return this.fly(this.over, Math.min(2.6, 1.3 + d / 5200), d * 0.13, CITY); }
@@ -203,7 +216,7 @@ export class Stage {
   overview(id: HallId | null) {
     this.lidTo = 1; this.halls.forEach((h) => (h.group.visible = true));
     return this.fly(() => {
-      const hs = this.cinema.halls, h = hs.find((x) => x.id === id) ?? hs[0], y = this.cinema.lv - 2; const land = this.free.w > this.free.h * 1.15; const el = 0.88;
+      const hs = this.cinema.halls, h = hs.find((x) => x.id === id) ?? hs[0], y = this.cinema.lv - 2; const land = this.W > this.H * 1.05; const el = 0.88;
       const l = Math.min(...hs.map((q) => q.x - dims(q).width / 2)), r = Math.max(...hs.map((q) => q.x + dims(q).width / 2)), deep = Math.max(...hs.map((q) => dims(q).length + q.set)) - LOBBY_Z, mid = (l + r) / 2, W = dims(h).width;
       const d = this.fit(land ? r - l + 6 : Math.min(r - l + 3, Math.max(25, W + 5)), deep * (land ? 0.82 : 0.66), 30); const x = land ? mid + (h.x - mid) * 0.25 : mid + (h.x - mid) * 0.93;
       return { p: v3(x + d * 0.13, y + d * Math.sin(el), 1.5 - deep / 2 + d * Math.cos(el)), t: v3(x, y, -deep / 2), fov: 30 };
@@ -295,12 +308,48 @@ export class Stage {
   /** Pictures a second worth drawing now: all of them while something moves under your hand, half when you only watch, none when nobody can see them. */
   private rate(now: number) {
     const idle = now - Math.max(this.touched, this.since); if (this.lull && (this.lull > 2000 ? idle : now - this.since) > this.lull) return 0; if (idle < 3000) return 60;
-    const o = this.orbit, w = this.window, t = this.tilt; return this.k < 1 || (w.show && w.t < 1) || this.lidT !== this.lidTo || this.projector.leader >= 0 || (this.route && this.walk() < 1) || (this.signT > -5 && this.signT < 3) || Math.abs(o.y - o.ty) + Math.abs(o.p - o.tp) + Math.abs(o.z - o.tz) > 0.004 || Math.abs(t.x - t.tx) + Math.abs(t.y - t.ty) > 0.08 || (w.show && this.eye.distanceToSquared(this.eyeTo) > 1e-4) ? 60 : 30;
+    const o = this.orbit, w = this.window, t = this.tilt; return this.k < 1 || Math.abs(this.slide.x - this.slide.to) > 0.3 || (w.show && w.t < 1) || this.lidT !== this.lidTo || this.projector.leader >= 0 || (this.route && this.walk() < 1) || (this.signT > -5 && this.signT < 3) || Math.abs(o.y - o.ty) + Math.abs(o.p - o.tp) + Math.abs(o.z - o.tz) > 0.004 || Math.abs(t.x - t.tx) + Math.abs(t.y - t.ty) > 0.08 || (w.show && this.eye.distanceToSquared(this.eyeTo) > 1e-4) ? 60 : 30;
   }
   /** Glass goes first, then detail far away, and sharpness only after that. */
   private steps = [1.75, 1.5, 1.25, 1].filter((x) => x < Math.min(devicePixelRatio, 2) - 0.05); private plain = false;
   private quality = new Quality(2 + this.steps.length, Number(store.get('century.level')) || 0, (n, sure) => { this.apply(n); if (sure) store.set('century.level', String(n)); });
   private apply(n: number) { this.onSlow?.(n > 0); this.plain = n > 1; const pr = n > 2 ? this.steps[n - 3] : Math.min(devicePixelRatio, 2); if (pr !== this.pr) { this.pr = pr; this.resize(); } }
+  // ---- high above the city, and shorter ways ---------------------------------
+  /** All seven cinemas below, or one of them close by. */ get high() { return !!this.city?.high; }
+  private side = 0; private static EL = 0.86; private get margin() { return { l: 52, r: 52, t: 62 + (this.free.y < 30 ? 56 : 0), b: 44 }; }
+  private tops = () => this.city.spots.map((s): P3 => [s.p.x, s.p.y + s.tall, s.p.z]);
+  private sky = (): Pose => { const fov = 36, f = this.H / 2 / Math.tan((fov * Math.PI) / 360), q = stand(this.tops(), this.side, Stage.EL, f, this.free.w, this.free.h, this.margin); return { p: v3(...q.p), t: v3(...q.c), fov }; };
+  /** Up until all of Addis lies below. The first time, down out of the evening. */
+  above(first = false) {
+    const f = this.H / 2 / Math.tan((36 * Math.PI) / 360); this.side = bestSide(this.tops(), Stage.EL, f, this.free.w, this.free.h, this.margin); const was = this.where; this.where = 'city'; this.city.high = true; this.city.facing = this.side; this.wide.near = 20; this.wide.far = 120000; this.window.show = false; const g = this.sky();
+    if (first) this.pose = { p: g.t.clone().add(g.p.clone().sub(g.t).multiplyScalar(1.3)).add(v3(0, 900, 0)), t: g.t.clone(), fov: 40 }; else if (was === 'cinema') { const s = this.city.spot(this.cinema.id); this.pose = { p: s.p.clone().addScaledVector(s.face, 900).add(v3(0, 700, 0)), t: s.p.clone(), fov: 40 }; }
+    return this.fly(this.sky, first ? 3.2 : 1.6, 0, ABOVE);
+  }
+  /** From high above down to one cinema. */
+  settleOn(id: CinemaId) { this.chosen = id; this.city.high = false; return this.fly(this.over, 2, 0, CITY); }
+  /** Where a cinema stands on the display: the top of its building. */
+  roof(id: CinemaId) { const s = this.city.spot(id), p = v3(0, s.c.face[1] * 0.75, -14).multiplyScalar(s.group.scale.x).applyAxisAngle(v3(0, 1, 0), s.group.rotation.y).add(s.group.position).project(this.wide); return { x: (p.x * 0.5 + 0.5) * this.W, y: (-p.y * 0.5 + 0.5) * this.H }; }
+  /** The plate a cinema stands on: its middle, half its width, and its front edge, in pixels. */
+  plate() { const s = this.city.spot(this.chosen), R = Math.max(s.c.face[0], 26) * 1.28 * s.scale, at = (p: THREE.Vector3) => { p.project(this.wide); return { x: (p.x * 0.5 + 0.5) * this.W, y: (-p.y * 0.5 + 0.5) * this.H }; }; const c = s.p.clone().addScaledVector(s.face, -20 * s.scale), eye = this.wide.position.clone().sub(c).setY(0).normalize(), m = at(c.clone()), e = at(c.clone().add(v3(eye.z, 0, -eye.x).multiplyScalar(R))), f = at(c.clone().addScaledVector(eye, R)), top = at(c.clone().add(v3(0, s.tall, 0))); return { x: m.x, y: m.y, r: Math.abs(e.x - m.x), low: f.y, x2: f.x, top: top.y }; }
+  /** The land follows the finger a little way before you let go and travel. */
+  drift(px: number) { this.slide.to = px; } private slide = { x: 0, to: 0 };
+  /** How far the view is zoomed out: 1 at the end of its reach. */ get far0() { const r = this.reach; return r ? this.orbit.tz <= r.z[0] * 1.001 : false; } get near0() { const r = this.reach; return r ? this.orbit.tz >= r.z[1] * 0.92 : false; }
+  /** On the way somewhere. */ get flying() { return this.k < 1 && (1 - this.k) * this.dur > 0.35; }
+  /** A touch cuts any flight short: it arrives in a moment, without a jump. */
+  hurry() { if (!this.flying) return false; this.from = { p: this.pose.p.clone(), t: this.pose.t.clone(), fov: this.pose.fov }; this.k = 0.5; this.dur = 0.5; this.arc = 0; const g = this.goal; this.from.p.multiplyScalar(2).sub(g().p); this.from.t.multiplyScalar(2).sub(g().t); this.from.fov = 2 * this.from.fov - g().fov; return true; } // half way along a line that starts as far behind as the goal is ahead
+  /** Straight into an open building, without stopping on the street. */
+  dropIn() {
+    this.where = 'cinema'; this.city.sleep(); this.wide.near = 1; this.wide.far = 3000; this.signT = 0; this.lidT = this.lidTo = 1; this.halls.forEach((h) => (h.group.visible = true)); const c = this.cinema; this.reach = undefined; Object.assign(this.orbit, { y: 0, p: 0, z: 1, ty: 0, tp: 0, tz: 1 });
+    this.pose = { p: v3(16, c.lv + 120, 84), t: v3(0, c.lv, c.back / 2), fov: 40 }; this.goal = () => this.pose; this.k = 1;
+  }
+  private ray(x: number, y: number) { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2((x / this.W) * 2 - 1, 1 - (y / this.H) * 2), this.wide); return r.ray; }
+  /** Is this point of the display on the building? */
+  onBuilding(x: number, y: number) { const c = this.cinema; return this.ray(x, y).intersectsBox(new THREE.Box3(v3(-c.half, 0, c.back), v3(c.half, Math.max(c.top, c.face[1]), 7))); }
+  /** The open hall at this point of the display. */
+  hallAt(x: number, y: number): Hall | undefined { const r = this.ray(x, y); let best: Hall | undefined, bd = Infinity; const p = v3(); for (const h of this.cinema.halls) { const d = dims(h), o = d.origin; if (r.intersectBox(new THREE.Box3(v3(o[0] - d.width / 2, o[1], o[2]), v3(o[0] + d.width / 2, h.lv + 0.4, o[2] + d.length)), p)) { const q = p.distanceTo(r.origin); if (q < bd) { bd = q; best = h; } } } return best; }
+  /** The hour in Addis, for everything under the open sky. */
+  setHour(h: number) { setHour(h); (this.city as { setHour?: (h: number) => void } | undefined)?.setHour?.(h); (this.town as { setHour?: (h: number) => void } | undefined)?.setHour?.(h); }
+
   // ---- turning the building in your hand -----------------------------------
   private reach?: Reach; private orbit = { y: 0, p: 0, z: 1, ty: 0, tp: 0, tz: 1 }; private gone!: ReturnType<typeof screen>;
   /** Drag across the display: half a turn from edge to edge, with some give at the ends. */
@@ -320,11 +369,11 @@ export class Stage {
     this.k = Math.min(1, this.k + dt / this.dur); const e = ease(this.k), g = this.goal(); this.pose.p.lerpVectors(this.from.p, g.p, e); this.pose.p.y += Math.sin(e * Math.PI) * this.arc; this.pose.t.lerpVectors(this.from.t, g.t, e); this.pose.fov = this.from.fov + (g.fov - this.from.fov) * e; if (this.k === 1 && this.done) { const d = this.done; this.done = undefined; d(); }
     this.tilt.x = damp(this.tilt.x, this.tilt.tx, 4, dt); this.tilt.y = damp(this.tilt.y, this.tilt.ty, 4, dt);
     const o = this.off; o.tx = this.W / 2 - (this.free.x + this.free.w / 2); o.ty = this.H / 2 - (this.free.y + this.free.h / 2); o.x = damp(o.x, o.tx, 4.5, dt); o.y = damp(o.y, o.ty, 4.5, dt);
-    const w = this.wide; w.fov = this.pose.fov; w.aspect = this.W / this.H; const rel = this.pose.p.clone().sub(this.pose.t); const amp = this.reduced ? 0 : 0.05; const at = this.pose.t.clone(); this.turned(rel, at, dt); rel.applyAxisAngle(v3(0, 1, 0), -this.tilt.x * amp + Math.sin(light.uTime.value * 0.22) * amp * 0.22); w.position.copy(at).add(rel); w.position.y = Math.max(1.4, w.position.y + this.tilt.y * amp * rel.length() * 0.4); w.lookAt(at); w.setViewOffset(this.W, this.H, o.x, o.y, this.W, this.H); w.updateProjectionMatrix(); w.updateMatrixWorld();
+    const w = this.wide; w.fov = this.pose.fov; w.aspect = this.W / this.H; const rel = this.pose.p.clone().sub(this.pose.t); const amp = this.reduced ? 0 : 0.05; const at = this.pose.t.clone(); this.turned(rel, at, dt); { const s = this.slide; s.x = damp(s.x, s.to, s.to ? 24 : 7, dt); if (Math.abs(s.x) > 0.3) { const k = (s.x * rel.length() * 2 * Math.tan((this.pose.fov * Math.PI) / 360)) / this.H, l = Math.hypot(rel.x, rel.z); at.x -= (rel.z / l) * k; at.z += (rel.x / l) * k; } } rel.applyAxisAngle(v3(0, 1, 0), -this.tilt.x * amp + Math.sin(light.uTime.value * 0.22) * amp * 0.22); w.position.copy(at).add(rel); w.position.y = Math.max(1.4, w.position.y + this.tilt.y * amp * rel.length() * 0.4); w.lookAt(at); w.setViewOffset(this.W, this.H, o.x, o.y, this.W, this.H); w.updateProjectionMatrix(); w.updateMatrixWorld();
   }
   tick(dt: number) {
     if (this.moving) return; // the last picture stays while rooms are being changed
-    light.uTime.value += dt; if (this.where === 'city') { this.camera(dt); this.city.update(dt, this.chosen, this.renderer.getPixelRatio()); const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear(); r.render(this.city.scene, this.wide); this.onFrame?.(dt); return; }
+    light.uTime.value += dt; if (this.where === 'city') { this.camera(dt); if (this.city.high) this.city.facing = this.side + this.orbit.y; this.city.update(dt, this.chosen, this.renderer.getPixelRatio()); const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear(); r.render(this.city.scene, this.wide); this.onFrame?.(dt); return; }
     const full = this.window.show && this.window.t >= 1 && this.window.to.w >= this.W - 1 && this.window.to.h >= this.H - 1;
     this.projector.update(this.renderer, dt); this.halls.forEach((h) => h.group.visible && h.update(dt)); light.uTint.value.lerp(this.hueTo, 1 - Math.exp(-dt * 3.2)); this.cinema.halls.forEach((h, i) => (this.rings4.uLit.value[i] = this.halls.get(h.id)!.on)); if (!full) { this.town.update(dt, this.wide.position); this.gone.update(this.wide.position, Math.abs(this.orbit.y) > 0.06 || this.orbit.z < 0.95, dt); }
     // the lid

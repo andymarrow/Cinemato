@@ -22,3 +22,10 @@ export const words = { en, am };
 export let lang: Lang = (store.get('century.lang') as Lang) || (navigator.language.startsWith('am') ? 'am' : 'en');
 export const setLang = (l: Lang) => { lang = l; store.set('century.lang', l); document.documentElement.lang = l; };
 export const t = () => words[lang];
+
+// ---- city: the opening, the city, the street and the programme --------------
+const enCity = { seven: 'Seven cinemas', place: 'Addis Ababa', all: 'All cinemas', visit: 'Visit', turn: 'Turn', films: 'Films', city: 'City', directions: 'Directions', ticket: 'Show the ticket', begun: 'It has begun', full: (n: number) => `${n}% full` };
+const amCity: typeof enCity = { seven: 'ሰባት ሲኒማ ቤቶች', place: 'አዲስ አበባ', all: 'ሁሉም ሲኒማ ቤቶች', visit: 'ይጎብኙ', turn: 'ያዙሩ', films: 'ፊልሞች', city: 'ከተማው', directions: 'አቅጣጫ', ticket: 'ቲኬቱን ያሳዩ', begun: 'ተጀምሯል', full: (n) => `${n}% ተይዟል` };
+/** Words for these screens. */
+export const tc = () => (lang === 'am' ? amCity : enCity);
+// ---- end of city ------------------------------------------------------------
