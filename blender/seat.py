@@ -69,19 +69,19 @@ def loft(c, w, h, t, r=.03, front=(), back=(), level=(), bulge=.012, belly=0., q
     W, T, K = w / 2, t / 2, corner or min(r * 1.3, t * .45); seg = (1, 2, 4)[q]; edge = []; arc = lambda cx, cz, a0: [(cx + K * math.cos(math.radians(a0 + 90 * i / seg)), cz + K * math.sin(math.radians(a0 + 90 * i / seg))) for i in range(seg + 1)]
     def xs(seams):
         if q == 0: return []
-        if q == 1: return [x for x in (-W * .4, W * .4)]
+        if q == 1: return sorted({x for s_ in seams for x in (s_ - .02, s_, s_ + .02)} or {-W * .4, W * .4})
         return sorted({round(x, 4) for s_ in seams for x in (s_ - .022, s_ - .007, s_, s_ + .007, s_ + .022)} | ({-W * .5, 0., W * .5} if not seams else {0.}))
     P = arc(W - K, T - K, 0) + [(x, T) for x in reversed(xs(back))] + arc(-W + K, T - K, 90) + ([(-W, 0)] if q else []) + arc(-W + K, -T + K, 180) + [(x, -T) for x in xs(front)] + arc(W - K, -T + K, 270) + ([(W, 0)] if q else [])
-    H = h / 2; cap = [(0., 0.), (.35, .24), (1., 1.)] if q == 2 else [(0., .1), (1., 1.)]; ys = [(-H + a * r, r - r * math.sqrt(1 - (1 - a) ** 2)) for a, _ in cap]; mid = [y for l in level for y in ((l - .022, l - .007, l, l + .007, l + .022) if q == 2 else ())]; mid += [H * k for k in ((-.5, 0, .5) if q == 2 else (0,) if q == 1 and h > .2 else ())]; mid = [y for y in sorted(set(round(y, 4) for y in mid)) if -H + r < y < H - r]
+    H = h / 2; cap = [(0., 0.), (.35, .24), (1., 1.)] if q == 2 else [(0., .1), (1., 1.)]; ys = [(-H + a * r, r - r * math.sqrt(1 - (1 - a) ** 2)) for a, _ in cap]; mid = [y for l in level for y in ((l - .022, l - .007, l, l + .007, l + .022) if q == 2 else (l - .02, l, l + .02) if q else ())]; mid += [H * k for k in ((-.5, 0, .5) if q == 2 else (0,) if q == 1 and h > .2 else ())]; mid = [y for y in sorted(set(round(y, 4) for y in mid)) if -H + r < y < H - r]
     rows = ys + [(y, 0.) for y in mid] + [(-y, i) for y, i in reversed(ys)]; bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); R = []; info = {}
     for y, ins in rows:
         k = y / H; row = []
         for x, z in P:
             X = x * (1 - ins / W) * (1 + taper * k) * (1 - waist * (1 - k * k)); Z = z * (1 - ins / T); f = z < -T * .6; e = max(0, 1 - (x / W) ** 4) * max(0, 1 - k ** 6)
             ds = min([abs(x - s_) for s_ in (front if f else back if z > T * .6 else ())] + [abs(y - l) for l in level] + [1.]); along = y if ds == min([abs(x - s_) for s_ in (front if f else back)] + [2.]) else x + z
-            Z += (-1 if f else 1 if z > T * .6 else 0) * (bulge * e * (1 if f else .35) - .0075 * math.exp(-(ds / .010) ** 2) * (q == 2)); Z += belly * (x / W) ** 2 * (-1 if f else 0)
+            Z += (-1 if f else 1 if z > T * .6 else 0) * (bulge * e * (1 if f else .35) - .0075 * math.exp(-(ds / .010) ** 2) * (q > 0)); Z += belly * (x / W) ** 2 * (-1 if f else 0)
             if q == 2 and nap: Z += nap * math.sin(x * 21 + y * 13) * math.sin(y * 17 - x * 9) * e
-            v = bm.verts.new(V(X, y + arch * (1 - (x / W) ** 2) * max(0, k), Z)); info[v] = (ds, along); row.append(v)
+            v = bm.verts.new(V(X, y + arch * (1 - (x / W) ** 2) * max(0, k), Z)); info[v] = (ds, along) if q else (1., 0.); row.append(v)
         R.append(row)
     n = len(P)
     for a, b in zip(R, R[1:]):

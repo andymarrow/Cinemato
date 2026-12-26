@@ -52,7 +52,7 @@ def person(H, i):
     name, sex, age, wgt, clo, hair, shoe, skin, _ = CAST[i]; q_ = random.Random(i * 7 + 1)
     b = H.create_human(macro_detail_dict=dict(gender=sex, age=age, muscle=q_.uniform(.4, .6), weight=wgt, proportions=q_.uniform(.5, .75), height=(.52 if sex else .48) + q_.uniform(-.03, .03), cupsize=.45, firmness=.5, race=dict(african=.70 - .1 * (i % 3), asian=.06, caucasian=.24 + .1 * (i % 3))))
     rig = H.add_builtin_rig(b, 'game_engine'); parts = [(b, 'skin', glob.glob(f'{SRC}/skins/{skin}/*.mhmat')[0])]
-    for kind, n, q in (('clothes', clo, 'cloth'), ('hair', hair, 'hair'), ('clothes', shoe, 'shoe'), ('eyes', 'low-poly', 'eye'), ('eyebrows', ('eyebrow006', 'eyebrow001', 'eyebrow009', 'eyebrow010')[i % 4], 'brow')):
+    for kind, n, q in (('clothes', clo, 'cloth'), ('hair', hair, 'hair'), ('clothes', shoe, 'shoe'), ('eyes', 'low-poly', 'eye'), ('eyebrows', (('eyebrow001', 'eyebrow012') if sex else ('eyebrow006', 'eyebrow010'))[i // 2 % 2], 'brow')):
         f = glob.glob(f'{SRC}/{kind}/{n}/*.mhclo')[0]; o = H.add_mhclo_asset(f, b, asset_type=kind.capitalize(), subdiv_levels=0, material_type='MAKESKIN', set_up_rigging=True)
         parts.append((o, q, f'{SRC}/eyes/materials/brown.mhmat' if q == 'eye' else glob.glob(f'{SRC}/{kind}/{n}/*.mhmat')[0]))
     for o, *_ in parts:
@@ -66,7 +66,7 @@ def person(H, i):
         if im.shape[2] == 3: im = np.dstack([im, np.full(im.shape[:2], 255, np.uint8)])
         im = im.copy()
         if q not in ('hair', 'brow'): im[:, :, 3] = 255
-        if q == 'brow': im[:, :, :3] = 14
+        if q == 'brow': im[:, :, :3] = 24; im[:, :, 3] = (im[:, :, 3] * .8).astype(np.uint8)
         if q == 'hair':      # near black, with the strands kept and the painted shine taken out
             l = im[:, :, :3].astype(np.float32).mean(2); a_ = (im[:, :, 3] > 100).astype(np.float32); sm = cv2.GaussianBlur(l * a_, (0, 0), im.shape[0] / 50) / (cv2.GaussianBlur(a_, (0, 0), im.shape[0] / 50) + .02); d = np.clip(l / (sm + 6), .25, 2.2)[..., None]; im[:, :, :3] = np.clip(d * np.array([92, 96, 100.] if i == 8 else [24, 27, 33.]), 0, 190); im[:, :, 3] = np.where(im[:, :, 3] > 8, np.clip(im[:, :, 3] * 1.15, 0, 255), 0)
         if q == 'cloth' and i in SHIRT: im = dress(cv2.resize(im, (1024, 1024), interpolation=cv2.INTER_AREA), SHIRT[i])
@@ -143,6 +143,9 @@ def freeze(rig, parts, name, tris, tub=False):
     dg = bpy.context.evaluated_depsgraph_get(); dg.update(); objs = []
     for o, q, _ in parts:
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); me.transform(o.matrix_world); n = bpy.data.objects.new(name + q, me); bpy.context.collection.objects.link(n); [n.vertex_groups.new(name=g.name) for g in o.vertex_groups]
+        if q == 'brow':      # a calm look: the inner ends a little higher
+            hd = rig.matrix_world @ rig.pose.bones['head'].matrix; hi = hd.inverted(); c = [hi @ v.co for v in me.vertices]; ax = max(range(3), key=lambda k: max(p[k] for p in c) - min(p[k] for p in c)); mid = (max(p[ax] for p in c) + min(p[ax] for p in c)) / 2; up = hd.to_3x3() @ Vector((0, 1, 0))
+            for v, p in zip(me.vertices, c): v.co += up * .0065 * max(0, 1 - abs(p[ax] - mid) / .05)
         while len(me.uv_layers) > 1: me.uv_layers.remove(me.uv_layers[-1])
         uv = me.uv_layers[0]; uv.name = 'UVMap'; key = {g.index: g.name for g in n.vertex_groups}; W_ = [0.] * len(me.vertices)
         for v in me.vertices: W_[v.index] = 1. if q in ('eye', 'brow', 'hair') else min(1, sum(e.weight * (1 if key.get(e.group) == 'head' else .5 if key.get(e.group) == 'neck_01' else 0) for e in v.groups)) if q == 'skin' else 0.
@@ -170,10 +173,10 @@ if __name__ == '__main__':
     for i in who:
         rig, parts = person(H, i); h = max((parts[0][0].matrix_world @ v.co).z for v in parts[0][0].data.vertices[:13380])
         for j, kind in enumerate(CAST[i][8]):
-            pose(rig, kind, (i + j) % 2); o = freeze(rig, parts, f'sit{i}_{j}', 9600, kind == 'corn'); hip = (rig.matrix_world @ rig.pose.bones['pelvis'].head); sl = .09 if kind == 'slouch' else 0
+            pose(rig, kind, (i + j) % 2); o = freeze(rig, parts, f'sit{i}_{j}', 7800, kind == 'corn'); hip = (rig.matrix_world @ rig.pose.bones['pelvis'].head); sl = .09 if kind == 'slouch' else 0
             for v in o.data.vertices: v.co = (v.co.x, -(v.co.y - hip.y) + sl, v.co.z - hip.z + .52)   # faces +Y, that is -z in the app
             o.data.flip_normals(); s_ = shade(o.data, hip); ca = o.data.color_attributes['Col'].data; [setattr(d, 'color', (a, d.color[1], d.color[2], 1)) for d, a in zip(ca, s_)]; out.append(o)
-            for nm, r in (('sitmid', .22), ('sitfar', .075)): f = o.copy(); f.data = o.data.copy(); f.name = f'{nm}{i}_{j}'; bpy.context.collection.objects.link(f); only(f); d = f.modifiers.new('d', 'DECIMATE'); d.ratio = r; bpy.ops.object.modifier_apply(modifier='d'); out.append(f)
+            for nm, r in (('sitmid', .24), ('sitfar', .085)): f = o.copy(); f.data = o.data.copy(); f.name = f'{nm}{i}_{j}'; bpy.context.collection.objects.link(f); only(f); d = f.modifiers.new('d', 'DECIMATE'); d.ratio = r; bpy.ops.object.modifier_apply(modifier='d'); out.append(f)
             print(CAST[i][0], kind, [sum(len(p.vertices) - 2 for p in q.data.polygons) for q in out[-3:]], flush=True)
         if i < 6 and not look: pose(rig, 'stand'); out.append(freeze(rig, parts, f'stand{i}', 6400))
         if i < 4 and not look:   # a walk is eight frames, played back in the app

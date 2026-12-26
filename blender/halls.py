@@ -75,7 +75,7 @@ def build(h):
     st = h['look']; style = h.get('style', 'panels'); tier = lambda r: T_(r, h); d = hall_dims(h); W, L, top = d['W'] / 2, d['L'], d['top']; H = h['height']; r_ = random.Random(3)
     dye = lambda n, c: mat(n, st.get(n, c)); wall, panel, panel2, carpet, ceil, drape, cloud, wood = dye('wall', ''), dye('panel', ''), dye('panel2', '#3a3c42'), dye('carpet', ''), dye('ceil', ''), dye('drape', ''), dye('cloud', '#55565a'), dye('wood', '#6b4a30')
     black, dark, metal, brass, grille, plaster = mat('black', '#0b0b0d'), mat('dark', '#1b1c20'), mat('metal', '#8b8f96'), mat('brass', '#a08048'), mat('grille', '#101114'), mat('plaster', st.get('plaster', '#b8ad98')); booth = mat('booth', '#1a222c'); mark = mat('mark', '#777777'); sign = mat('sign', '#1f9a58', emit=1.4); red = mat('hred', '#a11e18')
-    wash = mat('wash', st['wash'], emit=60); step = mat('step', '#ffcf9a', emit=9); down = mat('down', '#ffe2bd', emit=9); cove = mat('hcove', st.get('cove', '#ffcf9a'), emit=9)
+    wash = mat('wash', st['wash'], emit=34); step = mat('step', '#ffcf9a', emit=9); down = mat('down', '#ffe2bd', emit=9); cove = mat('hcove', st.get('cove', '#ffcf9a'), emit=9)
     m = Room(); R = h['curve']; cz = lambda x: x * x / (2 * R); n = 32; xs = [-W + 2 * W * i / n for i in range(n + 1)]; rows = h['rows']; rd = h['rowDepth']; UP = (0, 1, 0); DN = (0, -1, 0)
     front = lambda r: h['firstRow'] + r * rd - .42    # z of the riser in front of row r (before the curve)
     row = lambda z: max(0, min(rows - 1, int((z - front(0)) / rd))) if z > front(1) else 0

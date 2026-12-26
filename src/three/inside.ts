@@ -6,7 +6,7 @@ import { SCREEN_RATIO, dims, type Hall } from '../lib/layout';
 export const DEVELOP = /* glsl */ `
   vec3 develop(vec3 c){ // AgX, the curve film-like renderers use: strong light turns pale instead of garish. After B. Wrensch, MIT
     c = mat3(.842479,.0423282,.0423757, .0784336,.878469,.0784336, .0792237,.0791661,.879143)*max(c, 0.); c = clamp((log2(max(c, 1e-5)) + 12.47393)/16.5, 0., 1.); vec3 x2 = c*c, x4 = x2*x2;
-    c = 15.5*x4*x2 - 40.14*x4*c + 31.96*x4 - 6.868*x2*c + .4298*x2 + .1191*c - .00232; c = pow(max(c, 0.), vec3(1.22)); float l = dot(c, vec3(.2126,.7152,.0722)); c = l + 1.26*(c - l);
+    c = 15.5*x4*x2 - 40.14*x4*c + 31.96*x4 - 6.868*x2*c + .4298*x2 + .1191*c - .00232; c = pow(max(c, 0.), vec3(1.22)); float l = dot(c, vec3(.2126,.7152,.0722)); c = l + 1.12*(c - l);
     return mat3(1.196879,-.0528969,-.0529716, -.0980209,1.151903,-.0980435, -.0990297,-.0989612,1.151074)*c; }
   vec4 expose(vec3 c, vec3 eye){ float k = eye.z*eye.z/dot(eye, eye); c = develop(c*mix(1., k*k, .55)); float g = hash(gl_FragCoord.xy + floor(mod(uTime, 7.)*12.)) - .5; return vec4(c + g*(.016 - .010*dot(c, vec3(.33))), 1.); }`;
 /** Light as it travels in a hall: how much the picture spills, what a polished thing mirrors, and house lamps that can go out row by row. */
@@ -39,7 +39,7 @@ const STUFF: Record<string, Stuff> = {
   wood: { d: 't-wood', m: 1.3, v: 1, g: 0, r: 0.3, f: 0.05 }, grille: { c: '#2a2b2f', d: 'grille', m: 0.04, b: 0.8, v: 1.9, g: 0.1, r: 0.5, f: 0.05 }, booth: { c: '#0b0f14', d: 'leather', m: 1, b: 0, v: 0, g: 0, r: 0.03, f: 0.12 }, hred: { c: '#a11e18', d: 'leather', m: 0.2, b: 0.2, v: 0.1, g: 0.1, r: 0.2, f: 0.05 }, mark: { c: '#1b1c1f', d: 'brush', m: 0.2, r: 0.4, f: 0.08 },
 };
 /** Things that shine: colour, strength, and how much stays on when the house goes dark. */
-const SHINE: Record<string, [string | null, number, number]> = { wash: [null, 5, 0.05], step: ['#ffcf9a', 2.4, 0.42], down: ['#ffe9cc', 9, 0], hcove: ['#ffcf9a', 4.2, 0.06], sign: ['#ffffff', 1.15, 0.6], lens: ['#dfe8ff', 6, 0] };
+const SHINE: Record<string, [string | null, number, number]> = { wash: [null, 3.4, 0.05], step: ['#ffcf9a', 2.4, 0.42], down: ['#ffe9cc', 9, 0], hcove: ['#ffcf9a', 4.2, 0.06], sign: ['#ffffff', 1.15, 0.6], lens: ['#dfe8ff', 6, 0] };
 const LAMPS = ['wash', 'step', 'down', 'hcove', 'sign', 'lens']; const cache = new Map<string, THREE.ShaderMaterial>();
 export function clearInside() { cache.forEach((m) => m.dispose()); cache.clear(); }
 
