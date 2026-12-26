@@ -262,7 +262,7 @@ export class App {
   private warmAt(s: Seat | null) { const g = this.glow, h = hallOf(this.show!.hall); if (g.of !== h.id) { g.of = h.id; g.score = seatsOf(h).map((x) => Math.max(0, (viewFrom(h, x).score - 0.3) / 0.7) ** 1.4); } if (s) g.at = s; g.to = s ? 1 : 0; g.done = false; }
   private warmth(dt: number) {
     const g = this.glow; if (g.done || !this.show) return; g.k += Math.sign(g.to - g.k) * Math.min(Math.abs(g.to - g.k), dt / (g.to ? 0.18 : 0.5)); const m = this.stage.halls.get(this.show.hall); if (!m) return; const f = this.friend; if (!g.k && !g.to) { g.done = true; m.warm(f[0] ? new Vector3(f[0].x, f[0].y, f[0].z) : null, (i) => (f.includes(m.seats[i]) ? 1 : 0)); return; }
-    if (g.k === g.to && g.at === this.lit) return; this.lit = g.at; m.warm(new Vector3(g.at!.x, g.at!.y, g.at!.z), (i) => (this.taken.has(m.seats[i].id) ? 0 : g.score[i] * g.k)); // sitting people stay unlit
+    const seen = g.k === g.to ? g.at : null; if (seen && seen === this.lit) return; this.lit = seen; m.warm(new Vector3(g.at!.x, g.at!.y, g.at!.z), (i) => (this.taken.has(m.seats[i].id) ? 0 : g.score[i] * g.k)); // sitting people stay unlit
   }
   private lit: Seat | null = null;
   /** The first time, the choice glides over a few seats and back by itself. That is the whole lesson; any touch ends it. */
