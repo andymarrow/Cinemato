@@ -33,6 +33,7 @@ export function surface(kit: Kit, name: string, o: Opt, group: string) {
   const m = new THREE.MeshStandardMaterial({ color: L.c, roughness: L.r ?? 0.6, metalness: L.k ?? 0, dithering: false }); m.name = key;
   if (L.t) { m.map = kit.tex['t-' + L.t]; m.color.multiplyScalar(2.5); if (L.n) { m.normalMap = kit.tex['n-' + L.t]; m.normalScale.setScalar(L.n); } }
   if (L.glow) { m.color.set('#000'); m.emissive.set(L.c); m.emissiveIntensity = L.glow * (o.strength ?? 1); m.roughness = 1; }
+  if (name === 'line') { m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2; }
   m.lightMap = o.light; m.lightMapIntensity = o.span * (o.gain ?? 1);   // sheets hold the light as seen on white, which is what the shader below expects
   m.envMap = (o.hall ? kit.soft : kit.env).value; m.envMapIntensity = o.hall ? 0.35 : 1;
   const u: Record<string, THREE.IUniform> = { uScale: { value: 1 / (L.m ?? 1) }, uFade: o.fade ?? { value: 1 }, uSign: light.uSign, tSign: { value: o.sign ?? null }, uTime: light.uTime, uTint: light.uTint, ...(o.rings?.uniforms ?? {}) };

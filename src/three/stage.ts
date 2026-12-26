@@ -72,6 +72,9 @@ export class Stage {
       letters[of] = new THREE.Mesh(m.geometry, lamp(of.startsWith('ring') ? ramp[+of.slice(4)] : '#ff4a30')); this.lid.add(letters[of]);
     }
     const cap = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a4852' })); cap.position.set(0, 13.98, 1.2); this.outside.add(cap); // closes the front box when the roof is off
+    const room = new THREE.BoxGeometry(25.76, 13.24, 13.7, 1, 1, 1), rp = room.attributes.position, rn = room.attributes.normal, rc: number[] = []; // walls of the entrance hall, warm and brighter near the floor
+    for (let i = 0; i < rp.count; i++) new THREE.Color(rp.getY(i) < 0 ? '#f6dcb4' : '#e2b37c').multiplyScalar(Math.abs(rn.getX(i)) > 0.5 ? 0.86 : 1).toArray(rc, i * 3); room.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
+    const walls = new THREE.Mesh(room, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })); walls.position.set(0, 6.62, -7.02); this.outside.add(walls);
     for (let i = 0; i < 13; i++) this.rings.push(letters['ring' + String(i).padStart(2, '0')]); this.words.push(letters.word0, letters.word1);
     this.outside.add(this.lobby, this.lid); const stageSet = new THREE.Scene(); stageSet.add(this.outside); this.lobby.visible = false; this.glassMat.visible = false;
     const cube = new THREE.WebGLCubeRenderTarget(small ? 256 : 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const eye = new THREE.CubeCamera(0.5, 2000, cube); eye.position.set(0, 5, 9); this.renderer.autoClear = true; eye.update(this.renderer, stageSet); this.glassMat.uniforms.uEnv.value = cube.texture;
