@@ -83,8 +83,9 @@ export class Stage {
   }
   /** Clears one cinema away and builds another. */
   async open(id: CinemaId, progress?: (f: number) => void) {
-    if (this.built?.c.id === id) { progress?.(1); return; } const f = await this.fetch(id, progress); this.leave(); this.built = f; this.build(f);
+    if (this.built?.c.id === id) { progress?.(1); return; } const f = await this.fetch(id, progress); Object.assign(this.shared.props, await (this.lightly ??= this.model('light').then((l) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]))).catch(() => ({})))); this.leave(); this.built = f; this.build(f);
   }
+  private lightly?: Promise<Record<string, THREE.BufferGeometry>>; 
   private leave() {
     const old = this.built; if (!old) return; this.clearRoute(); this.window.show = false; this.halls.forEach((h) => { this.scene.remove(h.group); h.dispose(); }); this.halls.clear(); this.hall = undefined;
     this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearSurfaces(); [...Object.values(old.T), ...old.H.flatMap((x) => [x.house, x.film])].forEach((t) => t.dispose()); this.street0?.dispose(); this.coming.delete(old.c.id); this.built = undefined;
@@ -94,7 +95,7 @@ export class Stage {
     const kit = this.kit, s = this.shared; this.cinema = c; kit.env.value = kit.soft.value; const century = c.id === 'century'; this.stand = map.stand; this.glassMat = glass(null, c.lv);
     this.gone = screen(bin, c.half, c.back, c.top);
     const flank = c.sides; this.outside.add(sides(flank, 0, c.lv, c.render)); this.lid.add(sides(flank, c.lv, 99, c.render, this.fade));
-    this.town = town(kit, { gone: this.gone, map, place, half: c.half, back: c.back, lv: c.lv, bin, ground: T.town, cars: s.cars, carsFar: s.carsFar, peopleFar: s.peopleFar, carTex: s.carTex, trees: s.trees, leaf: s.leaf, people: s.people, faces: s.faces }, this.reduced); this.outside.add(this.town.group);
+    this.town = town(kit, { gone: this.gone, map, place, half: c.half, back: c.back, lv: c.lv, bin, ground: T.town, cars: s.cars, carsFar: s.carsFar, peopleFar: s.peopleFar, carTex: s.carTex, trees: { ...s.trees, ...s.props }, leaf: s.leaf, people: s.people, faces: s.faces }, this.reduced); this.outside.add(this.town.group);
     const boxes = c.halls.map((h) => { const d = dims(h); return new THREE.Vector4(h.x, LOBBY_Z - h.set - d.length / 2, d.width / 2, d.length / 2); }); this.rings4 = { uBox: { value: boxes }, uLit: { value: boxes.map(() => 0) }, uPace: { value: this.reduced ? 0 : 1 }, uFilm: light.uFilm }; const solid = { value: 1 };
     const lamp = (col: string, fade: THREE.IUniform) => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(col) }, on: { value: 0 }, uFade: fade }, vertexShader: 'varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform vec3 c; uniform float on, uFade; varying vec3 n; ${TONE} void main(){ if (hash(floor(gl_FragCoord.xy)) > uFade) discard; float f = .5 + .5*smoothstep(.2, .95, n.z); gl_FragColor = vec4(tone(mix(vec3(.42,.42,.48)*f, c*f*1.9 + .10*f, on)), 1.); }` });
     const above = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); const b = g.boundingBox!; return (b.min.y + b.max.y) / 2 > c.lv; };
@@ -119,7 +120,7 @@ export class Stage {
     const eye = new THREE.CubeCamera(0.5, 2000, this.cube); eye.position.set(0, 5, 9); this.renderer.autoClear = true; eye.update(this.renderer, set); this.glassMat.uniforms.uEnv.value = this.cube.texture;
     const street = (this.street0 = pm.fromCubemap(this.cube.texture as THREE.CubeTexture).texture); this.renderer.autoClear = false; this.glassMat.visible = true; kit.env.value = street; this.outside.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap) m.envMap = street; }); pm.dispose();
     this.outside.traverse((o) => o.layers.set(OUT)); this.scene.add(this.outside);
-    for (const x of H) { const m = new HallModel(x.h, x.geo, { house: x.house, film: x.film }, s.props, kit, s.faces); this.halls.set(x.h.id, m); this.scene.add(m.group); m.group.visible = false; }
+    for (const x of H) { const m = new HallModel(x.h, x.geo, { house: x.house, film: x.film }, s.props, kit, s.faces); this.halls.set(x.h.id, m); this.scene.add(m.group); m.group.visible = false; const chairs = new THREE.Box3().setFromPoints(m.seats.map((q) => v3(q.x, q.y + 0.7, q.z))).expandByScalar(0.8).translate(m.group.position); this.town.sight.zone(chairs, (v) => m.crowd(v)); }
     // warm the shaders up so that the first flight does not stutter
     this.halls.forEach((h) => (h.group.visible = true)); this.eyes.layers.enableAll(); this.renderer.compile(this.scene, this.eyes); this.eyes.layers.set(0); this.eyes.layers.enable(NEAR); this.halls.forEach((h) => (h.group.visible = false));
   }
@@ -288,17 +289,17 @@ export class Stage {
     // the sign wakes up one segment at a time
     if (this.signT > -5) { this.signT += dt; let s = 0; this.rings.forEach((r, i) => { const t = this.signT - i * 0.085; const on = t < 0 ? 0 : t < 0.1 ? 0.35 + 0.65 * Math.sin(t * 60) ** 2 : 1; (r.material as THREE.ShaderMaterial).uniforms.on.value = on; s += on * 0.045; }); this.words.forEach((w, i) => { const t = this.signT - 1.35 - i * 0.22; const on = t < 0 ? 0 : t < 0.16 ? 0.2 + 0.8 * +(Math.sin(t * 70) > 0) : 1; (w.material as THREE.ShaderMaterial).uniforms.on.value = on; s += on * 0.21; }); light.uSign.value = s; }
     if (this.route) { this.routeT += dt; const u = this.route.userData, k = this.walk(); u.m.uniforms.k.value = k; u.dot.position.copy(u.path.getPointAt(k)); }
-    this.camera(dt); const w = this.wide;
+    this.camera(dt); const w = this.wide; if (!full) this.town.sight.look(w);
     const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear();
     // the seat's own view
     if (this.window.show) {
       const wd = this.window; wd.t = Math.min(1, wd.t + dt / wd.dur); const q = this.windowRect(); const l = this.look; l.yaw = damp(l.yaw, l.ty, 11, dt); l.pitch = damp(l.pitch, l.tp, 11, dt);
       const s = this.reduced ? 60 : 8.5; this.eye.set(damp(this.eye.x, this.eyeTo.x, s, dt), damp(this.eye.y, this.eyeTo.y, s, dt), damp(this.eye.z, this.eyeTo.z, s, dt)); this.aim.lerp(this.aimTo, 1 - Math.exp(-s * dt));
-      this.hall!.look(Math.abs(l.yaw) > 0.75 || Math.abs(l.pitch) > 0.8);
+      this.hall!.closeUp(wd.to.w >= this.W - 1 && wd.to.h >= this.H - 1); this.hall!.look(Math.abs(l.yaw) > 0.75 || Math.abs(l.pitch) > 0.8);
       const c = this.eyes; c.aspect = q.w / q.h; // same sense of size everywhere: about 76 degrees across, less only when the frame is tall
       const hf = THREE.MathUtils.lerp(56, 76, THREE.MathUtils.smoothstep(c.aspect, 0.5, 1.5)); c.fov = Math.min(92, (Math.atan(Math.tan((hf * Math.PI) / 360) / c.aspect) * 360) / Math.PI) / l.zoom; const sh = this.shift; sh.x = damp(sh.x, this.clear.x, 5, dt); sh.y = damp(sh.y, this.clear.y, 5, dt); c.setViewOffset(q.w, q.h, -sh.x, -sh.y, q.w, q.h);
       this.hall?.focus(this.eye.clone().sub(this.hall.group.position)); c.position.copy(this.eye); const a = this.aim.clone().sub(this.eye); const yaw = Math.atan2(-a.x, -a.z) + l.yaw - this.tilt.x * 0.05, pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)) + l.pitch + this.tilt.y * 0.04; c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld();
-      r.setScissorTest(true); const y = this.H - q.y - q.h; r.setViewport(q.x, y, q.w, q.h); r.setScissor(q.x, y, q.w, q.h); r.clear(); r.render(this.scene, c); r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H);
+      r.setScissorTest(true); const y = this.H - q.y - q.h; r.setViewport(q.x, y, q.w, q.h); r.setScissor(q.x, y, q.w, q.h); r.clear(); this.halls.forEach((h) => (h.group.visible = h === this.hall)); r.render(this.scene, c); this.halls.forEach((h) => (h.group.visible = this.lidT > 0)); r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H);
       // the window has round corners: claim its shape, wipe what lies outside, then draw the hall around it
       if (!full) { const pr = r.getPixelRatio(), u = this.frameMat.uniforms; u.box.value.set((q.x + q.w / 2) * pr, (y + q.h / 2) * pr, (q.w / 2) * pr, (q.h / 2) * pr); u.r.value = Math.min(q.r ?? 0, q.w / 2, q.h / 2) * pr; r.render(this.frameScene, this.frameCam); }
     }

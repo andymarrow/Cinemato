@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TONE } from './shaders';
 import { plain, type Kit } from './surface';
 import { rng } from '../lib/audience';
+import { Sight } from './sight';
 
 export interface TownMap { runs: { z: number[]; w: number }[]; rail: number[][]; stand: number; sky: number[] }
 export interface Place { dolls: number[][]; plants: number[][]; up: number[][]; out: number[][]; pots: number[][]; trees: number[][]; walk: number; signs: string[] }
@@ -64,7 +65,7 @@ function outlines(bin: Int16Array, half: number, back: number) { // walls and ro
 }
 
 export function town(kit: Kit, a: { gone: ReturnType<typeof screen>; map: TownMap; place: Place; half: number; back: number; lv: number; bin: Int16Array; ground: THREE.Texture; cars: Geo; carsFar: Geo; carTex: THREE.Texture[]; trees: Geo; leaf: THREE.Texture; people: Geo; peopleFar: Geo; faces: THREE.Texture[] }, still: boolean) {
-  const g = new THREE.Group(), time = { value: 0 }, r = rng(11), { map, place, lv } = a;
+  const g = new THREE.Group(), time = { value: 0 }, r = rng(11), { map, place, lv } = a, sight = new Sight();
   // ---- sky and the true skyline
   const ridge = new THREE.DataTexture(new Float32Array(map.sky.map((d) => Math.sin((d * Math.PI) / 180))), 360, 1, THREE.RedFormat, THREE.FloatType); ridge.wrapS = THREE.RepeatWrapping; ridge.needsUpdate = true;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1400, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: time, ridge: { value: ridge } },
@@ -112,13 +113,13 @@ export function town(kit: Kit, a: { gone: ReturnType<typeof screen>; map: TownMa
     out: `if (vCol.g > .5) outgoingLight += diffuseColor.rgb*(vec3(.40,.33,.42) + vec3(1.5,.95,.5)*smoothstep(13., 3., vW.z)*smoothstep(-2., 3., vW.z)*smoothstep(9., 1., vW.y)*step(abs(vW.x), 42.));` };
   const leafy = plain(new THREE.MeshStandardMaterial({ map: a.leaf, roughness: 0.85, side: THREE.DoubleSide, envMap: kit.env.value }), wind); a.leaf.anisotropy = 4;
   const runs = map.runs.map((q) => ({ l: line(q.z), w: q.w })), R2 = runs[runs.length - 1], T = map.rail.map(line);
-  const put = (geo: THREE.BufferGeometry, mat: THREE.Material, at: number[][]) => { const m = new THREE.InstancedMesh(geo, mat, at.length); at.forEach(([x, y, z, ry = 0, s = 1], i) => m.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, ry), S.setScalar(s)))); m.frustumCulled = false; g.add(m); return m; };
+  const put = (geo: THREE.BufferGeometry, mat: THREE.Material, at: number[][], far?: THREE.BufferGeometry, beyond?: number) => { const m = new THREE.InstancedMesh(geo, mat, at.length); at.forEach(([x, y, z, ry = 0, s = 1], i) => m.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, ry), S.setScalar(s)))); m.frustumCulled = false; g.add(m); const f = far && new THREE.InstancedMesh(far, mat, at.length); if (f) { f.frustumCulled = false; g.add(f); } sight.stand(m, f, beyond); return m; };
   const spots: number[][] = place.pots.map(([x, z]) => [x, 0.46, z, r() * 6, 0.92 + r() * 0.22]);
   for (let x = -160; x < 165; x += 13) if (Math.abs(x) > a.half + 5) spots.push([x + r() * 4, 0, 4.5 - r() * 2, r() * 6, 0.9 + r() * 0.5]);
   for (let x = -150; x < 160; x += 17) if (Math.abs(x - 11) > 14) spots.push([x + r() * 6, 0, R2.l.z(x) + R2.w / 2 + 3.6 + r() * 3, r() * 6, 0.9 + r() * 0.5]);
   for (const [x, z] of place.trees) spots.push([x, 0, z, r() * 6, 0.75 + r() * 0.4]);
   for (let i = 0; i < 54; i++) { const an = r() * 6.28, d = 70 + r() * 330, x = Math.sin(an) * d, z = -Math.abs(Math.cos(an) * d) - 12; if (z < a.back - 24 || Math.abs(x) > a.half + 32) spots.push([x, -0.2, z, r() * 6, 0.9 + r() * 0.9]); }
-  [0, 1, 2].forEach((k) => put(a.trees['tree' + k], leafy, spots.filter((_, i) => i % 3 === k)));
+  [0, 1, 2].forEach((k) => put(a.trees['tree' + k], leafy, spots.filter((_, i) => i % 3 === k), a.trees['treefar' + k], 60));
   put(a.trees.plant, leafy, place.plants.map(([x, y, z], i) => [x, y, z, i * 1.7, y ? 0.95 : 1.1]));
   put(a.trees.shrub, leafy, place.pots.flatMap(([x, z]) => [-0.7, 0, 0.7].map((d, i) => [x + d, 0.44, z - 0.45 + ((i * 7) % 3) * 0.35, i * 2, 0.62])));
 
@@ -143,7 +144,7 @@ export function town(kit: Kit, a: { gone: ReturnType<typeof screen>; map: TownMa
   const walkers = Array.from({ length: 16 }, (_, i) => ({ who: i % 4, x: -70 + i * 9 + r() * 5, z: i % 3 === 2 ? 0 : place.walk - (i % 2) * 0.55, far: i % 3 === 2, dir: i % 2 ? 1 : -1, v: 1.15 + r() * 0.35, ph: r() * 8, m: null as unknown as THREE.Mesh }));
   walkers.forEach((w) => { w.m = new THREE.Mesh(a.people[`walk${w.who}_0`], skin[w.who]); g.add(w.m); });
   const far = R2.l.z(12) + R2.w / 2 + 2.6, groups = [...place.out, [16, far + 0.9, 3.2, 0], [17, far + 0.6, 2.6, 5], [-9, far + 1.4, 3, 2]], up = place.up.map(([x, z, ry, k]) => [x, lv, z, ry, k]);
-  for (let k = 0; k < 6; k++) { const at = [...groups.filter((q) => q[3] === k).map(([x, z, ry]) => [x, 0, z, ry]), ...up.filter((q) => q[4] === k).map(([x, y, z, ry]) => [x, y, z, ry])]; if (at.length) put(a.people['stand' + k], skin[k], at); }
+  for (let k = 0; k < 6; k++) { const at = [...groups.filter((q) => q[3] === k).map(([x, z, ry]) => [x, 0, z, ry]), ...up.filter((q) => q[4] === k).map(([x, y, z, ry]) => [x, y, z, ry])]; if (at.length) put(a.people['stand' + k], skin[k], at, a.peopleFar['stand' + k], 25); }
   under('float a = smoothstep(.5,.05,length(v-.5)); gl_FragColor = vec4(.03,.025,.035,a*.55);', THREE.NormalBlending, 0);
   const feet = under('float a = smoothstep(.5,.05,length(v-.5)); gl_FragColor = vec4(.03,.025,.035,a*.6);', THREE.NormalBlending, groups.length + up.length + walkers.length); [...groups.map(([x, z]) => [x, 0.03, z]), ...up.map(([x, y, z]) => [x, y + 0.02, z])].forEach(([x, y, z], i) => feet.setMatrixAt(i + walkers.length, M.compose(P.set(x, y, z), Q.identity(), S.set(0.9, 1, 0.9))));
   // mannequins in the windows
@@ -162,7 +163,9 @@ export function town(kit: Kit, a: { gone: ReturnType<typeof screen>; map: TownMa
     for (const m of [...fleet.flatMap((f) => f.m), shade, beam, tail, trams]) m.instanceMatrix.needsUpdate = true;
     walkers.forEach((w, i) => { w.x += w.dir * w.v * q; if (Math.abs(w.x) > 80) w.x = -80 * w.dir; const z = w.far ? R2.l.z(w.x) + R2.w / 2 + 1.8 : w.z; w.m.geometry = a.people[`walk${w.who}_${Math.floor(time.value * 7.4 * w.v / 1.3 * +!still + w.ph) % 8}`]; w.m.position.set(w.x, 0, z); w.m.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; feet.setMatrixAt(i, M.compose(P.set(w.x, 0.03, z), Q.identity(), S.set(0.95, 1, 0.8))); }); feet.instanceMatrix.needsUpdate = true;
   };
-  move(0); return { group: g, update: move, env: [paintJob, leafy, body, ...skin] };
+  // the road and everybody on it
+  const lo = Math.min(...runs.map((q) => Math.min(...[-160, -80, 0, 80, 160].map((x) => q.l.z(x))) - q.w)), hi = Math.max(...runs.map((q) => Math.max(...[-160, -80, 0, 80, 160].map((x) => q.l.z(x))) + q.w)), wheels = [...fleet.flatMap((f) => f.m), shade, beam, tail]; sight.zone(new THREE.Box3(new THREE.Vector3(-180, -1, lo - 8), new THREE.Vector3(180, 5, hi + 8)), (v) => wheels.forEach((m) => (m.visible = v)));
+  move(0); return { group: g, sight, update: move, env: [paintJob, leafy, body, ...skin] };
 }
 
 /** Clear glazing: invisible head-on, mirrors the real street at a glance. */

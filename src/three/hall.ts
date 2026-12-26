@@ -6,7 +6,7 @@ import { hash, rng } from '../lib/audience';
 
 /** Rendering layers: the wide camera gets light seats, the seated camera gets detailed ones. */
 export const FAR = 1, NEAR = 2;
-const NEAREST = 42; const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3();
+const NEAREST = 42, CLOSE = 8; const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3();
 
 /** The same shape with corners closer than `cell` metres merged: for the many small figures in a very large hall. */
 function simpler(g: THREE.BufferGeometry, cell: number) {
@@ -21,7 +21,7 @@ export class HallModel {
   seatMat: THREE.ShaderMaterial; guestMat: THREE.ShaderMaterial[]; private lamp = { value: 0.9 }; private lit = { value: 1 }; screenMat: THREE.ShaderMaterial; beam: THREE.Mesh;
   house = 0.9; private to = 0.9; private pace = 3.2; get houseTo() { return this.to; } set houseTo(v: number) { this.to = v; this.pace = 3.2; }
   /** House lights with their own pace: high follows a finger, low is the slow fade before a film. */ fade(v: number, pace: number) { this.to = v; this.pace = pace; } on = 1; onTo = 1;
-  private state: THREE.DataTexture; private goal: Float32Array; private fine!: THREE.InstancedMesh; private rough!: THREE.InstancedMesh; private guests: { i: number; k: number; m: THREE.Matrix4; seed: number }[] = []; private people: THREE.InstancedMesh[] = []; private at = new THREE.Vector3(0, -99, 0); private place: THREE.Matrix4[] = [];
+  private state: THREE.DataTexture; private goal: Float32Array; private fine!: THREE.InstancedMesh; private rough!: THREE.InstancedMesh; private guests: { i: number; k: number; m: THREE.Matrix4; seed: number }[] = []; private people: THREE.InstancedMesh[] = []; /** Models in between, when they are there. */ private mid: THREE.InstancedMesh[] = []; private at = new THREE.Vector3(0, -99, 0); private place: THREE.Matrix4[] = [];
   private busy = true; private shake = new Map<number, number>();
 
   constructor(public hall: Hall, shell: THREE.Mesh[], tex: { house: THREE.Texture; film: THREE.Texture }, private props: Record<string, THREE.BufferGeometry>, kit: Kit, faces: THREE.Texture[]) {
@@ -43,6 +43,7 @@ export class HallModel {
     const make = (name: string, cap: number, mat: THREE.Material, layers: number[]) => { const g = shape(name, layers[0] === FAR && layers.length === 1).clone(); g.setAttribute('aId', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1)); const m = new THREE.InstancedMesh(g, mat, cap); m.frustumCulled = false; m.layers.disableAll(); layers.forEach((l) => m.layers.enable(l)); m.count = 0; this.group.add(m); return m; };
     const all = make('seat_far', n, this.seatMat, [FAR]); this.fill(all, this.place.map((m, i) => [m, i])); this.fine = make('seat', NEAREST, this.seatMat, [NEAR]); this.rough = make('seat_far', n, this.seatMat, [NEAR]);
     for (let k = 0; k < faces.length; k++) this.people.push(make('sitfar' + k, n, this.guestMat[k], [FAR]), make('sit' + k, NEAREST, this.guestMat[k], [NEAR]), make('sitfar' + k, n, this.guestMat[k], [NEAR]));
+    if (props.seatmid && faces.every((_, k) => props['sitmid' + k])) this.mid = [make('seatmid', NEAREST, this.seatMat, [NEAR]), ...faces.map((_, k) => make('sitmid' + k, NEAREST, this.guestMat[k], [NEAR]))];
     // light from the projection window to the screen
     const oy = Math.min(hall.height - 0.7, d.top + 2.8), oz = d.length - 0.1, y0 = hall.screenY, y1 = y0 + h, a = w / 2;
     const c = [[-a, y0, 0.1], [a, y0, 0.1], [a, y1, 0.1], [-a, y1, 0.1]]; const pos: number[] = [];
@@ -61,10 +62,13 @@ export class HallModel {
   private fill(m: THREE.InstancedMesh, list: [THREE.Matrix4, number][]) { const id = m.geometry.getAttribute('aId') as THREE.InstancedBufferAttribute; m.count = Math.min(list.length, id.count); for (let j = 0; j < m.count; j++) { m.setMatrixAt(j, list[j][0]); id.setX(j, list[j][1]); } m.instanceMatrix.needsUpdate = true; id.needsUpdate = true; }
   /** Full detail goes to the chairs and people around you, the rest of the hall is lighter. */
   /** Whether the viewer has turned round. Until then nothing behind them is drawn. */ private around = false; look(v: boolean) { if (v !== this.around) { this.around = v; const p = this.at.clone(); this.at.set(0, -99, 0); this.focus(p); } }
+  /** Every stitch around you when you sit there; less while the view is a small window. */ private fineView = false; closeUp(v: boolean) { if (v !== this.fineView) { this.fineView = v; const p = this.at.clone(); this.at.set(0, -99, 0); this.focus(p); } }
+  /** What the overview draws of this hall besides its walls. */ crowd(v: boolean) { this.group.children.forEach((o) => { if (o instanceof THREE.InstancedMesh && o.layers.isEnabled(FAR)) o.visible = v; }); }
   focus(p: THREE.Vector3) {
-    if (p.distanceToSquared(this.at) < 0.09) return; this.at.copy(p); const near = (x: number, z: number) => (x - p.x) ** 2 + (z - p.z) ** 2 * (z > p.z ? 2.5 : 0.55) < 9.5;
-    const a: [THREE.Matrix4, number][] = [], b: [THREE.Matrix4, number][] = []; const seen = (z: number) => this.around || z < p.z + 1.6; this.seats.forEach((s, i) => seen(s.z) && (near(s.x, s.z) && a.length < NEAREST ? a : b).push([this.place[i], i])); this.fill(this.fine, a); this.fill(this.rough, b);
-    for (let k = 0; k < this.guestMat.length; k++) { const c: [THREE.Matrix4, number][] = [], d: [THREE.Matrix4, number][] = []; for (const g of this.guests) if (g.k === k && seen(this.seats[g.i].z)) (near(this.seats[g.i].x, this.seats[g.i].z) && c.length < NEAREST ? c : d).push([g.m, g.seed]); this.fill(this.people[k * 3 + 1], c); this.fill(this.people[k * 3 + 2], d); }
+    if (p.distanceToSquared(this.at) < 0.09) return; this.at.copy(p); const away = (s: Seat) => (s.x - p.x) ** 2 + (s.z - p.z) ** 2 * (s.z > p.z ? 2.5 : 0.55), near = (x: number, z: number) => (x - p.x) ** 2 + (z - p.z) ** 2 * (z > p.z ? 2.5 : 0.55) < 9.5;
+    const split = (l: [THREE.Matrix4, number][], own: (id: number) => Seat, m: number, fine: THREE.InstancedMesh) => { if (!this.mid.length) { this.fill(fine, l); return; } const by = this.fineView ? [...l].sort((q, w) => away(own(q[1])) - away(own(w[1]))) : l, n = this.fineView ? CLOSE : 0; this.fill(fine, by.slice(0, n)); this.fill(this.mid[m], by.slice(n)); };
+    const a: [THREE.Matrix4, number][] = [], b: [THREE.Matrix4, number][] = []; const seen = (z: number) => this.around || z < p.z + 1.6; this.seats.forEach((s, i) => seen(s.z) && (near(s.x, s.z) && a.length < NEAREST ? a : b).push([this.place[i], i])); split(a, (i) => this.seats[i], 0, this.fine); this.fill(this.rough, b);
+    for (let k = 0; k < this.guestMat.length; k++) { const c: [THREE.Matrix4, number][] = [], d: [THREE.Matrix4, number][] = [], who = new Map<number, Seat>(); for (const g of this.guests) if (g.k === k && seen(this.seats[g.i].z)) (near(this.seats[g.i].x, this.seats[g.i].z) && c.length < NEAREST ? c : d).push([g.m, g.seed]), who.set(g.seed, this.seats[g.i]); split(c, (s) => who.get(s)!, k + 1, this.people[k * 3 + 1]); this.fill(this.people[k * 3 + 2], d); }
   }
   setAudience(taken: ReadonlySet<string>, seed: string) {
     const r = rng(hash(seed + this.hall.id)); this.guests = [];
