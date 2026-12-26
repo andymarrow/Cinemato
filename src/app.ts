@@ -7,8 +7,9 @@ import { Stage, type Rect } from './three/stage';
 import { el, icon, mark } from './ui/dom';
 import { lens, morph, polish, slider, touchLight } from './ui/glass';
 import { lang, setLang, t, tc, tl } from './lib/i18n';
-import { addisDay, dateLabel, otherClock, timeLabel, whenIn } from './lib/time';
-import { FILMS, filmOf, findShow, filmsAt, isOpen, openDays, showsOn, type Film, type Show } from './lib/programme';
+import { addisDay, dateLabel, otherClock, showStart, timeLabel, whenIn } from './lib/time';
+import { asideOn, channelOf, FILMS, filmOf, findShow, filmsAt, isOpen, openDays, showsOn, sourceOf, standing, unreadAt, use, type Film, type Show } from './lib/programme';
+import { recall, refresh } from './lib/refresh';
 import { aisleTo, CINEMAS, cinemaOf, dims, hallOf, MAX_PARTY, pickBlock, seatsOf, viewFrom, type Cinema, type CinemaId, type HallId, type Seat } from './lib/layout';
 import { cleanPhone, desk, Enough, keep, live, Offline, saved, SeatsTaken, type Booking } from './lib/booking';
 import { Trailer } from './ui/trailer';
@@ -24,7 +25,7 @@ import { shrink, tick as starred, torn } from './lib/shelf';
 import { knows, Settle } from './ui/settle';
 import { planSvg } from './ui/plan';
 import { card } from './ui/card';
-import { awake, canRemind, directions, remind, reminded, send, toCalendar } from './ui/phone';
+import { awake, canRemind, follow, directions, remind, reminded, send, toCalendar } from './ui/phone';
 import { clock, vSky, whenNext } from './ui/sky';
 import { hand } from './ui/hand';
 import { opening } from './ui/tonight';
@@ -39,12 +40,13 @@ const nameOf = (f: Film) => (lang === 'am' && f.am) || f.title; const linesOf = 
 
 export class App {
   stage!: Stage; ui = document.getElementById('ui')!; screen: Screen = 'loading';
-  cinema: Cinema = cinemaOf(store.get('century.cinema') ?? 'century'); film: Film = FILMS[0]; day = openDays(this.cinema.id)[0]; show?: Show; taken = new Set<string>(); party = 2; seats: Seat[] = []; focus?: Seat; me = { name: '', phone: '' }; ticket?: Booking; busy = false; private prior: Partial<Record<Screen, Screen>> = {};
+  cinema: Cinema = cinemaOf(store.get('century.cinema') ?? 'century'); film: Film = FILMS[0]; day = openDays(this.cinema.id)[0] ?? addisDay(); show?: Show; taken = new Set<string>(); party = 2; seats: Seat[] = []; focus?: Seat; me = { name: '', phone: '' }; ticket?: Booking; busy = false; private prior: Partial<Record<Screen, Screen>> = {};
   private gyro?: { x: number; y: number }; private toastTimer = 0; /** Where we are; see Trip. */ private trip = new Trip(); /** The curtain is down between two places. */ private covered = false; private booking = false;
 
   constructor() { (window as any).century = this; this.boot(); }
 
   async boot() {
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('fixed')) { const { fixed } = await import('./lib/fixed'); use(fixed()); } else { recall(); addEventListener('programme', () => this.news()); refresh(); document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); setInterval(() => { if (!document.hidden) refresh(); }, 20 * 60e3); }
     setLang(lang); const loader = document.getElementById('loader')!; const invite = readLink(location.hash), link = invite && landing(invite); const paint = (f: number) => { loader.replaceChildren(mark(f), el('p', { class: 'word' }, 'Cinemato')); loader.setAttribute('aria-valuenow', String(Math.round(f * 100))); }; paint(0.04);
     this.me = { ...this.me, ...store.read('century.me', {}) };
     if (Capacitor.isNativePlatform()) { StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {}); StatusBar.setStyle({ style: Style.Dark }).catch(() => {}); Native.addListener('backButton', () => { if (!this.back()) Native.exitApp(); }); }
@@ -114,7 +116,7 @@ export class App {
 
   // ---- the city: every cinema where it really stands ----------------------
   /** Makes day and film fit the cinema you are at. */
-  private settle(fresh = true) { const id = this.cinema.id, days = openDays(id); if (fresh || !days.includes(this.day)) this.day = days[0]; const f = filmsAt(this.day, id); if (fresh || !f.includes(this.film)) this.film = filmOf(this.nextShow()?.film ?? '') ?? f[0]; this.stage.projector.show(this.film.id); this.stage.hue(this.film.tint); }
+  private settle(fresh = true) { const id = this.cinema.id, days = openDays(id); if (fresh || !days.includes(this.day)) this.day = days[0] ?? addisDay(); const f = filmsAt(this.day, id); if (fresh || !f.includes(this.film)) this.film = filmOf(this.nextShow()?.film ?? '') ?? f[0] ?? this.film; this.stage.projector.show(this.film.id); this.stage.hue(this.film.tint); }
   private ahead = 0; /** The film you came for: it stays with you from cinema to cinema. */ wish?: string; /** Tonight's ticket, when the app opens with one. */ eve?: Tonight; pins?: () => void;
   /** You chose a film: everything takes its colour. */
   take(f: Film) { this.film = f; this.stage.projector.show(f.id); this.stage.hue(f.tint); }
@@ -130,9 +132,9 @@ export class App {
   credit(cls = '') { return el('a', { class: 'credit' + cls, href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'); }
   vCity() {
     if (this.eve) return el('main', {}, hand(this), this.top({ back: true, tools: true }), opening(this, this.eve), this.credit());
-    const L = t(), title = el('div', { class: 'title' }), area = el('p', { class: 'meta' }), dots = el('div', { class: 'dots' }), when = el('button', { class: 'pane soon' }), cta = el('button', { class: 'cta', onclick: () => this.visit() }, el('span', {}, tc().visit), el('i', { class: 'bar' }));
+    const L = t(), title = el('div', { class: 'title' }), area = el('p', { class: 'meta' }), dots = el('div', { class: 'dots' }), when = el('button', { class: 'pane soon' }), ask = el('a', { class: 'pane soon ask' }), cta = el('button', { class: 'cta', onclick: () => this.visit() }, el('span', {}, tc().visit), el('i', { class: 'bar' }));
     const fill = (dir = 0) => {
-      const c = this.cinema, n = this.next(c); title.replaceChildren(el('h1', { class: (placeName(c).length > 15 ? 'long ' : '') + (dir ? (dir > 0 ? 'in-r' : 'in-l') : '') }, el('span', {}, placeName(c)))); area.textContent = [lang === 'am' ? c.areaAm : c.area, !c.posted && L.sample.replaceAll(' ', '\u00a0')].filter(Boolean).join('   ');
+      const c = this.cinema, n = this.next(c); title.replaceChildren(el('h1', { class: (placeName(c).length > 15 ? 'long ' : '') + (dir ? (dir > 0 ? 'in-r' : 'in-l') : '') }, el('span', {}, placeName(c)))); area.textContent = lang === 'am' ? c.areaAm : c.area; ask.hidden = !!n; if (!n) this.asked(ask, c);
       dots.replaceChildren(...ROUND.map((x) => el('button', { 'aria-label': placeName(x), 'aria-current': String(x === c), onclick: () => pick(x) })));
       when.hidden = !n; if (n) { when.replaceChildren(el('span', {}, el('small', {}, dayWord(n.day, lang) || L.next), nameOf(filmOf(n.film))), el('b', {}, clock(n)), icon('right')); when.onclick = () => this.straight(n); when.onpointerdown = () => this.light.hold(hourOf(n.time)); when.onpointerleave = when.onpointercancel = () => { if (!this.busy && this.screen === 'city') this.light.hold(); }; }
       clearTimeout(this.ahead); if (!thrifty()) this.ahead = window.setTimeout(() => { if (this.screen === 'city') this.stage.fetch(c.id).catch(() => {}); }, 1500);
@@ -143,7 +145,7 @@ export class App {
     this.pins = () => ROUND.forEach((c, i) => { const p = c === this.cinema || this.busy ? null : this.stage.pin(c.id), e = tags[i], low = this.stage.free.y + this.stage.free.h - 12, box = wide ? 400 : 0; const on = !!p && p.x > 48 && p.x < innerWidth - 48 && p.y > 96 && p.y < (wide ? innerHeight - 40 : low) && !(p.x < box + 60 && p.y > innerHeight - 330); e.classList.toggle('on', on); if (on) e.style.transform = `translate(${p!.x.toFixed(1)}px, ${p!.y.toFixed(1)}px) translate(-50%, -100%)`; });
     fill(); let sx = 0, sy = 0, held = false;
     const v = el('main', { on: { pointerdown: (e: PointerEvent) => { sx = e.clientX; sy = e.clientY; held = !!(e.target as HTMLElement).closest('.slab'); }, pointermove: (e: PointerEvent) => { if (!held) return; const dx = e.clientX - sx; if (Math.abs(dx) > 8) { title.style.transition = 'none'; title.style.transform = `translateX(${(dx * 0.35).toFixed(1)}px)`; } }, pointercancel: () => { held = false; title.style.transition = title.style.transform = ''; }, pointerup: (e: PointerEvent) => { const dx = e.clientX - sx; title.style.transition = title.style.transform = ''; if (held && Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(e.clientY - sy) * 1.4) { step(dx < 0 ? 1 : -1); this.swallow = performance.now(); } held = false; }, keydown: (e: KeyboardEvent) => { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); } } },
-      hand(this), el('div', { class: 'spots' }, tags), this.top({ back: true, tools: true }), el('section', { class: 'slab place' }, title, el('div', { class: 'under' }, area, dots), when, cta), this.credit());
+      hand(this), el('div', { class: 'spots' }, tags), this.top({ back: true, tools: true }), el('section', { class: 'slab place' }, title, el('div', { class: 'under' }, area, dots), when, ask, cta), this.credit());
     v.addEventListener('click', (e) => { if (performance.now() - this.swallow < 60) { e.stopPropagation(); e.preventDefault(); } }, true); return v;
   }
   travel?: (d: number) => void;
@@ -195,24 +197,43 @@ export class App {
   }
   private gain(v: number) { this.gainTo = v; } private gainTo = 1;
 
+  /** Nothing to choose from: says so, and leads to where the cinema posts. */
+  private asked(a: HTMLElement, c: Cinema) { const L = t(), u = unreadAt(c.id); a.replaceChildren(el('span', {}, el('small', {}, u ? L.elsewhere : L.notPosted), L.channel), icon('right')); Object.assign(a, { href: u?.link ?? channelOf(c.id), target: '_blank', rel: 'noopener' }); }
+  /** New times have come in while the app is open. Nothing moves under your finger; a showing that is gone is said at once. */
+  private news() {
+    this.rebell(); const s = this.show, at = this.screen; if (s && ['seats', 'sit', 'details'].includes(at) && !this.memory && !this.booking && ['moved', 'gone', 'unsure'].includes(standing(s).state)) { this.toast(tl().gone); this.toProgramme(); return; }
+    if (at === 'programme' || at === 'city' && !this.eve || at === 'ticket' || at === 'tickets') { if (at === 'programme') this.settle(false); if (!this.busy) this.redraw(); }
+  }
+  /** What to tell somebody whose showing is no longer on the list as it was. */
+  changed(b: Booking) {
+    const s = standing(b.show), L = t(); if (!isOpen(b.show) || s.state === 'same' || s.state === 'none') return ''; if (s.state !== 'moved') return s.state === 'gone' ? L.dropped : L.unsure;
+    const T = timeLabel(s.to.time, lang), clock_ = lang === 'am' ? `${T.part} ${T.clock}` : `${T.clock} ${T.part}`; return s.to.time === b.show.time ? L.nowIn(L.hall(hallOf(s.to.hall).no)) : L.nowAt(s.to.hall === b.show.hall ? clock_ : [clock_, L.hall(hallOf(s.to.hall).no)].join(tl().and));
+  }
+  /** The same words, leading to the post they come from. */
+  private changeLine(b: Booking) { const w = this.changed(b); return w && el('a', { class: 'change', role: 'status', href: sourceOf(b.show.day, b.show.cinema)?.link ?? channelOf(b.show.cinema), target: '_blank', rel: 'noopener' }, w); }
+  /** The bell follows a showing that was moved. */
+  private rebell() { for (const b of saved()) { const s = reminded(b) && isOpen(b.show) && standing(b.show); if (!s || s.state === 'same' || s.state === 'none') continue; const a = this.about(b); follow(b, s.state === 'moved' ? s.to : b.show, this.changed(b), `${a.title}\n${a.place}`).catch(() => {}); } }
+
   vProgramme() {
-    const days = openDays(this.cinema.id); const films = filmsAt(days[0], this.cinema.id); if (!days.includes(this.day)) this.day = days[0]; const L = t(), real = !!import.meta.env.VITE_API_URL;
-    const title = el('div', { class: 'title' }), meta = el('p', { class: 'meta' }), dayRow = el('div', { class: 'days' }), panes = el('div', { class: 'panes' }), dots = el('div', { class: 'dots' });
+    const days = openDays(this.cinema.id); const films = FILMS.filter((f) => days.some((d) => filmsAt(d, this.cinema.id).includes(f))); if (!days.length) return this.vEmpty(); if (!days.includes(this.day)) this.day = days[0]; if (!filmsAt(this.day, this.cinema.id).includes(this.film)) this.day = days.find((d) => filmsAt(d, this.cinema.id).includes(this.film)) ?? this.day; const L = t(), real = !!import.meta.env.VITE_API_URL;
+    const title = el('div', { class: 'title' }), meta = el('p', { class: 'meta' }), dayRow = el('div', { class: 'days' }), panes = el('div', { class: 'panes' }), dots = el('div', { class: 'dots' }), source = el('a', { class: 'source', target: '_blank', rel: 'noopener' });
     const fill = (dir = 0) => {
-      const f = this.film; title.replaceChildren(el('h1', { class: dir ? (dir > 0 ? 'in-r' : 'in-l') : '' }, linesOf(f).map((x) => el('span', {}, x)))); meta.textContent = [f.minutes && L.mins(f.minutes), f.kind === 'play' && L.play, f.genre && L.genre[f.genre], f.age].filter(Boolean).join('   ');
+      const f = this.film, from = sourceOf(this.day, this.cinema.id)!, D = dateLabel(addisDay(from.at), lang); source.href = from.link; source.textContent = L.posted(lang === 'am' ? this.cinema.am : this.cinema.short ?? this.cinema.name, lang === 'am' ? `${D.month} ${D.num}` : `${D.num} ${D.month}`); title.replaceChildren(el('h1', { class: dir ? (dir > 0 ? 'in-r' : 'in-l') : '' }, linesOf(f).map((x) => el('span', {}, x)))); meta.textContent = [f.minutes && L.mins(f.minutes), f.kind === 'play' && L.play, f.genre && L.genre[f.genre], f.age].filter(Boolean).join('   ');
       dots.replaceChildren(...(films.length > 1 ? films : []).map((x) => el('button', { 'aria-label': nameOf(x), 'aria-current': String(x === f), onclick: () => flip(films.indexOf(x) - films.indexOf(this.film)) })));
       [...dayRow.querySelectorAll('button')].forEach((x, i) => x.setAttribute('aria-pressed', String(days[i] === this.day)));
-      const all = showsOn(this.day, this.cinema.id).filter((x) => x.film === f.id); const s = all.length > 6 ? all.filter((x) => isOpen(x)) : all; const cells: Node[] = s.map((x, i) => { const tm = timeLabel(x.time, lang); return el('button', { class: 'pane', style: `--i:${i}`, disabled: !isOpen(x), onclick: () => { this.light.hold(hourOf(x.time)); this.enter(x); }, onpointerenter: () => isOpen(x) && this.light.hold(hourOf(x.time)), onpointerleave: () => { if (!this.busy && this.screen === 'programme') this.light.hold(); } }, el('b', {}, tm.clock), el('small', {}, tm.part), el('span', {}, L.hall(hallOf(x.hall).no)), real && isOpen(x) && this.fullness(x)); });
+      const all = showsOn(this.day, this.cinema.id).filter((x) => x.film === f.id); const s = all.length > 6 ? all.filter((x) => isOpen(x)) : all; const cells: Node[] = s.map((x, i) => { const tm = timeLabel(x.time, lang); return el('button', { class: 'pane', style: `--i:${i}`, disabled: !isOpen(x), onclick: () => { this.light.hold(hourOf(x.time)); this.enter(x); }, onpointerenter: () => isOpen(x) && this.light.hold(hourOf(x.time)), onpointerleave: () => { if (!this.busy && this.screen === 'programme') this.light.hold(); } }, el('b', {}, tm.clock), el('small', {}, tm.part), from.split ? null : el('span', {}, L.hall(hallOf(x.hall).no)), real && isOpen(x) && this.fullness(x)); });
+      for (const x of asideOn(this.day, this.cinema.id, f.id)) { const tm = timeLabel(x.time, lang); if (showStart(this.day, x.time) + 6e5 > Date.now()) cells.push(el('a', { class: 'pane aside', href: from.link, target: '_blank', rel: 'noopener' }, el('b', {}, tm.clock), el('small', {}, tm.part), el('span', {}, L.hall(x.room.replace('Cinema ', ''))))); }
       while (cells.length % 3) cells.push(el('i', { class: 'pane blank', style: `--i:${cells.length}` })); panes.replaceChildren(...cells); panes.scrollTop = 0; requestAnimationFrame(() => { const x = panes.querySelector<HTMLElement>('.pane:enabled'); if (x) panes.scrollTop = x.offsetTop - panes.offsetTop > 8 ? x.offsetTop - panes.offsetTop : 0; });
     };
-    const flip = (d: number) => { if (!d) return; const i = films.indexOf(this.film) + d; if (i < 0 || i >= films.length) { title.classList.remove('nudge'); void title.offsetWidth; title.classList.add('nudge'); return; } this.film = films[i]; fx.tick(); panes.classList.remove('calm'); const box = v.querySelector<HTMLElement>('.slab')!, was = box.getBoundingClientRect(); fill(d); morph(box, was); this.measure(); this.lightHalls(); };
-    const pickDay = (i: number) => { if (days[i] === this.day) return; this.day = days[i]; fx.tick(); panes.classList.add('calm'); fill(); slide(); this.lightHalls(); };
+    const flip = (d: number) => { if (!d) return; const i = films.indexOf(this.film) + d; if (i < 0 || i >= films.length) { title.classList.remove('nudge'); void title.offsetWidth; title.classList.add('nudge'); return; } this.film = films[i]; if (!filmsAt(this.day, this.cinema.id).includes(this.film)) { this.day = days.find((x) => filmsAt(x, this.cinema.id).includes(this.film))!; slide(); } fx.tick(); panes.classList.remove('calm'); const box = v.querySelector<HTMLElement>('.slab')!, was = box.getBoundingClientRect(); fill(d); morph(box, was); this.measure(); this.lightHalls(); };
+    const pickDay = (i: number) => { if (days[i] === this.day) return; this.day = days[i]; const on = filmsAt(this.day, this.cinema.id); if (!on.includes(this.film)) this.film = on[0]; fx.tick(); panes.classList.add('calm'); fill(); slide(); this.lightHalls(); };
     dayRow.append(...days.map((d, i) => { const l = dateLabel(d, lang); return el('button', { onclick: () => pickDay(i) }, el('small', {}, l.week), el('b', {}, l.num), el('small', {}, l.month)); })); const slide = slider(dayRow, () => days.indexOf(this.day), pickDay);
     fill(); let sx = 0, sy = 0, held = false;
     const v = el('main', { on: { pointerdown: (e: PointerEvent) => { sx = e.clientX; sy = e.clientY; held = !!(e.target as HTMLElement).closest('.slab'); }, pointermove: (e: PointerEvent) => { if (!held) return; const dx = e.clientX - sx; if (Math.abs(dx) > 8) { title.style.transition = 'none'; title.style.transform = `translateX(${(dx * 0.45).toFixed(1)}px)`; } }, pointercancel: () => { held = false; title.style.transition = title.style.transform = ''; }, pointerup: (e: PointerEvent) => { const dx = e.clientX - sx; title.style.transition = title.style.transform = ''; if (held && Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(e.clientY - sy) * 1.4) { flip(dx < 0 ? 1 : -1); this.swallow = performance.now(); } held = false; }, keydown: (e: KeyboardEvent) => { if (e.key === 'ArrowRight') flip(1); if (e.key === 'ArrowLeft') flip(-1); } } },
-      this.spin({ tap: (x, y) => this.tapHall(x, y, (f) => flip(films.indexOf(f) - films.indexOf(this.film))) }), this.top({ back: true, tools: true }), el('section', { class: 'slab' }, el('div', { class: 'head' }, title, dots), meta, dayRow, panes));
+      this.spin({ tap: (x, y) => this.tapHall(x, y, (f) => flip(films.indexOf(f) - films.indexOf(this.film))) }), this.top({ back: true, tools: true }), el('section', { class: 'slab' }, el('div', { class: 'head' }, title, dots), meta, dayRow, panes, source));
     v.addEventListener('click', (e) => { if (performance.now() - this.swallow < 60) { e.stopPropagation(); e.preventDefault(); } }, true); return v;
   }
+  private vEmpty() { const a = el('a', { class: 'pane soon ask' }); this.asked(a, this.cinema); return el('main', {}, this.spin({ tap: () => fx.no() }), this.top({ back: true, tools: true }), el('section', { class: 'slab place' }, el('div', { class: 'title' }, el('h1', { class: placeName(this.cinema).length > 15 ? 'long' : '' }, el('span', {}, placeName(this.cinema)))), a)); }
   /** A thin line at the foot of a showing: how much of the hall is taken. Only ever drawn from the real booking desk. */
   private fullness(s: Show) { const i = el('i', { class: 'fullness' }); desk.taken(s).then((k) => { const f = Math.min(1, k.size / seatsOf(hallOf(s.hall)).length); i.style.setProperty('--f', String(f)); i.setAttribute('role', 'img'); i.setAttribute('aria-label', tc().full(Math.round(f * 100))); }).catch(() => {}); return i; }
   /** Touching a hall: a lit one takes you in to its next showing, a sleeping one tells you what it shows. */
@@ -370,7 +391,7 @@ export class App {
   async share(show: Show, seats: Seat[], booked?: Booking) {
     if (this.busy) return; this.busy = true; const still = this.trip.here(), L = tl(), h = hallOf(show.hall), c = cinemaOf(h.cinema), kept = !!booked && !booked.preview, label = this.label(seats);
     try {
-      if (!this.taken.size) { const k = await desk.taken(show).catch(() => new Set<string>()); seats.forEach((s) => k.delete(s.id)); this.stage.halls.get(h.id)!.setAudience(k, show.id); } if (!still()) return; const f = filmOf(show.film), where = [placeName(c), t().hall(h.no)].join(L.and), when = this.when(show) + (c.posted ? '' : L.and + t().sample), note = kept ? '' : L.noSeat, to = linkTo(home(undefined, Capacitor.isNativePlatform() ? undefined : location), show.id, seats.map((s) => s.id));
+      if (!this.taken.size) { const k = await desk.taken(show).catch(() => new Set<string>()); seats.forEach((s) => k.delete(s.id)); this.stage.halls.get(h.id)!.setAudience(k, show.id); } if (!still()) return; const f = filmOf(show.film), where = [placeName(c), t().hall(h.no)].join(L.and), when = this.when(show), note = kept ? '' : L.noSeat, to = linkTo(home(undefined, Capacitor.isNativePlatform() ? undefined : location), show.id, seats.map((s) => s.id));
       const pic = await card(this.stage.postcard(h.id, seats[Math.floor(seats.length / 2)]), { hall: h, seats, ask: L.ask, film: nameOf(f), where, when, label, note }); this.postcard = pic; const how = await send(pic, [L.ask, nameOf(f), where, when, seats.length > 1 ? L.mySeats(label) : L.mySeat(label), note].filter(Boolean).join('\n'), to); if (how === 'saved') this.toast(L.saved);
     } catch (e) { console.error(e); if (still()) this.toast(t().failed); } finally { if (still()) this.busy = false; }
   }
@@ -384,7 +405,7 @@ export class App {
   }
   /** Somebody else was faster: say so, and offer the nearest seats straight away. */
   private async lost(e: unknown) {
-    fx.no(); if (!(e instanceof SeatsTaken)) { this.toast(e instanceof Offline ? t().offline : e instanceof Enough ? t().enough : t().failed); return; } const still = this.trip.here(), taken = await desk.taken(this.show!).catch(() => new Set([...this.taken, ...e.seats])); if (!still()) return; this.taken = taken; const h = hallOf(this.show!.hall); const m = this.stage.halls.get(this.show!.hall)!; m.setAudience(this.taken, this.show!.id);
+    fx.no(); if (e instanceof Error && e.message === 'no_such_show') { this.toast(tl().gone); refresh(Date.now(), true); this.toProgramme(); return; } if (!(e instanceof SeatsTaken)) { this.toast(e instanceof Offline ? t().offline : e instanceof Enough ? t().enough : t().failed); return; } const still = this.trip.here(), taken = await desk.taken(this.show!).catch(() => new Set([...this.taken, ...e.seats])); if (!still()) return; this.taken = taken; const h = hallOf(this.show!.hall); const m = this.stage.halls.get(this.show!.hall)!; m.setAudience(this.taken, this.show!.id);
     const near = this.focus ? [...seatsOf(h)].sort((a, b) => Math.abs(a.row - this.focus!.row) * 1.6 + Math.abs(a.col - this.focus!.col) - Math.abs(b.row - this.focus!.row) * 1.6 - Math.abs(b.col - this.focus!.col)) : seatsOf(h); let p: Seat[] = []; for (const s of near) { if (this.taken.has(s.id)) continue; p = pickBlock(h, this.taken, this.party, s); if (p.length) break; }
     if (this.screen !== 'seats') this.stand(); if (p.length) this.pick(p, p[Math.floor(p.length / 2)]); this.toast(t().moved);
   }
@@ -410,7 +431,7 @@ export class App {
     const b = this.ticket!, L = t(), M = tl(), f = filmOf(b.show.film), h = hallOf(b.show.hall), c = cinemaOf(h.cinema); const all = seatsOf(h), seats = b.seats.map((id) => all.find((s) => s.id === id)!).filter(Boolean); const now = tonight(Date.now(), [b]); if (now && now.stage !== 'early') awake(true);
     const D = dateLabel(b.show.day, lang), T = timeLabel(b.show.time, lang); const cell = (k: string, v: string, s = '') => el('div', {}, el('small', {}, k), el('b', {}, v), s && el('small', { class: 'af' }, s)); const total = `${b.total.toLocaleString('en')} ${L.birr}`;
     const bell = canRemind(b) || reminded(b) ? el('button', { class: 'ib orb', 'aria-label': M.remind, 'aria-pressed': String(reminded(b)), onclick: () => this.bell(b, bell!) }, icon('bell')) : null; const orb = (n: 'share' | 'calendar' | 'pin', label: string, f: () => void) => el('button', { class: 'ib orb', 'aria-label': label, onclick: f }, icon(n));
-    return el('main', {}, this.top({ back: true }), el('div', { class: 'card' + (b.preview ? ' trial' : '') }, el('div', { class: 'shot', style: b.view ? `background-image:url(${b.view})` : '' }), el('div', { class: 'body' }, el('h2', {}, nameOf(f)), el('p', { class: 'where' }, [placeName(c), !c.posted && L.sample].filter(Boolean).join(M.and)), el('div', { class: 'grid' }, cell(D.week, D.num, D.month), cell(T.part, T.clock), cell(L.hallWord, lang === 'am' ? h.no.replace('Gold', 'ጎልድ') : h.no), cell(seats.length > 1 ? L.seats : L.seat, this.label(seats))), el('p', { class: 'other', lang: lang === 'am' ? 'en' : 'am' }, otherClock(b.show.day, b.show.time, lang))),
+    return el('main', {}, this.top({ back: true }), el('div', { class: 'card' + (b.preview ? ' trial' : '') }, el('div', { class: 'shot', style: b.view ? `background-image:url(${b.view})` : '' }), el('div', { class: 'body' }, el('h2', {}, nameOf(f)), el('p', { class: 'where' }, placeName(c)), el('div', { class: 'grid' }, cell(D.week, D.num, D.month), cell(T.part, T.clock), cell(L.hallWord, lang === 'am' ? h.no.replace('Gold', 'ጎልድ') : h.no), cell(seats.length > 1 ? L.seats : L.seat, this.label(seats))), el('p', { class: 'other', lang: lang === 'am' ? 'en' : 'am' }, otherClock(b.show.day, b.show.time, lang)), this.changeLine(b)),
       el('div', { class: 'stub' }, b.preview ? planSvg(h, seats) : this.code(b.code), b.preview ? el('div', {}, el('b', { class: 'pv' }, M.preview), el('small', {}, M.noSeat), el('small', {}, b.name), el('small', {}, `${M.samplePrice}${M.and}${total}`)) : el('div', {}, el('b', { class: 'code' }, b.code), el('small', {}, b.name), el('small', {}, `${total}. ${L.counter}`)))),
       el('div', { class: 'acts' }, el('button', { class: 'cta mid', onclick: () => this.toWay() }, L.way), el('div', { class: 'kit' }, orb('share', M.share, () => this.share(b.show, seats, b)), orb('calendar', M.calendar, () => this.diary(b)), bell, orb('pin', M.directions, () => { fx.tick(); directions(c); }), el('button', { class: 'plain pill', onclick: () => this.finish() }, L.done))));
   }
@@ -421,7 +442,7 @@ export class App {
   }
   /** The evening is planned: back over the city, or to the ticket list you came from. */
   private finish() { fx.tick(); this.stage.clearRoute(); if (this.prior.ticket === 'tickets') this.go('tickets'); else this.toCity(); }
-  private about(b: Booking) { const h = hallOf(b.show.hall), c = cinemaOf(h.cinema), M = tl(), s = seatsOf(h).filter((x) => b.seats.includes(x.id)); return { title: nameOf(filmOf(b.show.film)), place: [placeName(c), lang === 'am' ? c.areaAm : c.area, lang === 'am' ? 'አዲስ አበባ' : 'Addis Ababa'].join(M.and), note: [t().hall(h.no), s.length > 1 ? M.mySeats(this.label(s)) : M.mySeat(this.label(s)), b.preview && `${M.preview}${M.and}${M.noSeat}`, !c.posted && t().sample].filter(Boolean).join('\n') }; }
+  private about(b: Booking) { const h = hallOf(b.show.hall), c = cinemaOf(h.cinema), M = tl(), s = seatsOf(h).filter((x) => b.seats.includes(x.id)); return { title: nameOf(filmOf(b.show.film)), place: [placeName(c), lang === 'am' ? c.areaAm : c.area, lang === 'am' ? 'አዲስ አበባ' : 'Addis Ababa'].join(M.and), note: [t().hall(h.no), s.length > 1 ? M.mySeats(this.label(s)) : M.mySeat(this.label(s)), b.preview && `${M.preview}${M.and}${M.noSeat}`].filter(Boolean).join('\n') }; }
   private diary(b: Booking) { fx.tick(); toCalendar(b, this.about(b)).catch(() => this.toast(t().failed)); }
   private async bell(b: Booking, e: HTMLElement) { const a = this.about(b), M = tl(); try { const r = await remind(b, M.soon(a.title), `${a.place}\n${a.note}`); e.setAttribute('aria-pressed', String(r === 'on')); fx.tick(); this.toast(r === 'on' ? M.bellOn : r === 'off' ? M.bellOff : M.bellNo); } catch { this.toast(t().failed); } }
 
@@ -444,7 +465,7 @@ export class App {
   // ---- your tickets, and the evenings behind you ----------------------------
   vTickets() {
     const L = t(), M = tl(), { next, evenings, previews } = sorted(saved().filter((b) => hallOf(b.show.hall) && filmOf(b.show.film))), soon = tonight(Date.now(), next), today = addisDay(), seat = (b: Booking) => this.label(this.mine(b).all);
-    const row = (b: Booking) => { const T = timeLabel(b.show.time, lang), near = b === soon?.ticket; return el('li', {}, el('button', { class: 'cell' + (near ? ' near' : ''), onclick: () => this.recall(b) }, el('i', { style: b.view ? `background-image:url(${b.view})` : '' }), el('span', {}, near && el('strong', {}, soon!.minutes ? inWords(soon!.minutes, lang) : `${M.today}${M.and}${lang === 'am' ? `${T.part} ${T.clock}` : `${T.clock} ${T.part}`}`), el('b', {}, nameOf(filmOf(b.show.film))), el('small', {}, placeName(cinemaOf(hallOf(b.show.hall).cinema))), el('small', {}, b.show.day === today && !near ? `${M.today}${M.and}${this.when(b.show)}` : this.when(b.show)), b.preview && el('small', { class: 'pv' }, M.preview)), el('em', {}, seat(b)))); };
+    const row = (b: Booking) => { const T = timeLabel(b.show.time, lang), near = b === soon?.ticket; return el('li', {}, el('button', { class: 'cell' + (near ? ' near' : ''), onclick: () => this.recall(b) }, el('i', { style: b.view ? `background-image:url(${b.view})` : '' }), el('span', {}, near && el('strong', {}, soon!.minutes ? inWords(soon!.minutes, lang) : `${M.today}${M.and}${lang === 'am' ? `${T.part} ${T.clock}` : `${T.clock} ${T.part}`}`), el('b', {}, nameOf(filmOf(b.show.film))), el('small', {}, placeName(cinemaOf(hallOf(b.show.hall).cinema))), el('small', {}, b.show.day === today && !near ? `${M.today}${M.and}${this.when(b.show)}` : this.when(b.show)), this.changed(b) && el('small', { class: 'pv' }, this.changed(b)), b.preview && el('small', { class: 'pv' }, M.preview)), el('em', {}, seat(b)))); };
     const stub = (b: Booking) => { const D = dateLabel(b.show.day, lang), fresh = !b.preview && !b.torn, e = el('li', { class: 'evening' + (fresh ? ' tearing' : '') }, el('button', { class: 'cell', onclick: () => this.revisit(b) }, el('i', { style: b.view ? `background-image:url(${b.view})` : '' }), el('span', {}, el('b', {}, nameOf(filmOf(b.show.film))), el('small', {}, `${lang === 'am' ? `${D.month} ${D.num}` : `${D.num} ${D.month}`}${M.and}${seat(b)}`))), !b.preview && this.fav(b), fresh && el('u', {}, seat(b))); if (fresh) { torn(b.code); setTimeout(tear, 900); setTimeout(() => e.classList.remove('tearing'), 2200); } return e; };
     shrink([...evenings, ...previews]); return el('main', { class: 'over' }, el('i', { class: 'skin' }), this.top({ back: true }), el('section', { class: 'sheet' }, el('h1', {}, L.yours), next.length ? el('ul', {}, next.map(row)) : el('p', { class: 'none' }, L.none), evenings.length > 0 && [el('h2', {}, M.evenings), el('ul', { class: 'shelf' }, evenings.map(stub))], previews.length > 0 && [el('h2', {}, M.previews), el('ul', { class: 'shelf trials' }, previews.map(stub))]));
   }

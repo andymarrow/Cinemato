@@ -8,9 +8,12 @@ import { Trip } from './trip.ts';
 import { Attempt } from './attempt.ts';
 import { store } from './store.ts';
 import { keep, saved } from './booking.ts';
-import { showsOn } from './programme.ts';
+import { showsOn, use } from './programme.ts';
+import { fixed } from './fixed.ts';
 
 /** A display that refreshes when told to. */
+use(fixed('2026-12-20'));
+
 const display = () => { let n = 0, t = 1000; const waiting = new Map<number, (t: number) => void>(); return { waiting, request: (f: (t: number) => void) => { waiting.set(++n, f); return n; }, cancel: (id: number) => void waiting.delete(id), refresh(ms = 16.7) { t += ms; const q = [...waiting]; q.forEach(([id, f]) => { if (waiting.delete(id)) f(t); }); } }; };
 
 test('switching apps never leaves a second render loop behind', () => {

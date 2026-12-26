@@ -1,7 +1,7 @@
 {"films": [
  {"id": "doomsday", "title": "Avengers: Doomsday", "kind": "film", "genre": "action", "age": "PG-13", "minutes": 150, "tint": "#12a566", "trailer": "Wb8Tq_HD4E8"},
  {"id": "jumanji", "title": "Jumanji: Open World", "kind": "film", "genre": "comedy", "age": "PG-13", "minutes": 126, "tint": "#e8930c", "trailer": "nIw1O3zvOfE"},
- {"id": "birds", "title": "The Angry Birds Movie 3", "kind": "film", "genre": "animation", "age": "PG", "minutes": 98, "tint": "#e5402a", "trailer": "FjYzudbOzlY"},
+ {"id": "birds", "title": "The Angry Birds Movie 3", "lines": ["The Angry Birds", "Movie 3"], "kind": "film", "genre": "animation", "age": "PG", "minutes": 98, "tint": "#e5402a", "trailer": "FjYzudbOzlY"},
  {"id": "kifle", "title": "Yekifle Tarik", "kind": "film", "am": "የክፍሌ ታሪክ", "ethiopian": true, "genre": "drama", "tint": "#4f7fd0", "trailer": "ZUjx5-UUmf4", "keep": [0.92, 0.69]},
  {"id": "mayaye", "title": "Mayaye", "kind": "film", "am": "ማያዬ", "ethiopian": true, "genre": "drama", "minutes": 111, "tint": "#d9a441", "trailer": "9sCDyZEs7vU"},
  {"id": "laboro", "title": "Laboro", "kind": "film", "am": "ላቦሮ", "ethiopian": true, "genre": "thriller", "minutes": 102, "tint": "#c4452e", "read": ["ኣቦሮ", "ጓቦሮ"]},

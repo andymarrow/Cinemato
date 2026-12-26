@@ -10,7 +10,7 @@ export interface Film { id: string; title: string; /** The title over one or two
 export interface Show { id: string; cinema: CinemaId; film: string; day: string; time: string; hall: HallId; format?: '2D' | '3D'; price: number }
 /** A day as a cinema posted it. `unread`: it posted something for this day that could not be read for certain, so no times are shown. `aside`: showings in halls we have no model of. */
 export interface Posted { post: number; at: string; unread?: boolean; /** The cinema named no halls: the split is ours. */ split?: boolean; shows: { film: string; hall: HallId; time: string; format?: '2D' | '3D' }[]; aside: { film: string; room: string; time: string }[] }
-interface Times { read: string; cinemas: Partial<Record<CinemaId, { channel: string; days: Record<string, Posted> }>>; titles: Record<string, { title: string; am?: string; play?: boolean; ethiopian?: boolean; minutes?: number }>; soon: { film: string; at: CinemaId; day?: string; post: number }[] }
+interface Times { read: string; cinemas: Partial<Record<CinemaId, { channel: string; days: Record<string, Posted> }>>; titles: Record<string, { title: string; am?: string; play?: boolean; ethiopian?: boolean; minutes?: number }>; /** Everything that has been on: it is not coming any more. */ shown: string[]; soon: { film: string; at: CinemaId; day?: string; post: number }[] }
 
 // ---- reading a file from outside: anything odd and the whole file is left alone -------------------------------
 const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2[0-3]):[0-5][05]$/, STAMP = /^20\d\d-\d\d-\d\dT\d\d:\d\d(:\d\d)?(Z|\+00:00)$/, ID = /^~?[\p{L}\p{M}\p{N}-]{1,60}$/u, WORDS = /^[^<>{}\\\u0000-\u001f]{1,80}$/;
@@ -34,7 +34,7 @@ export function readTimes(j: any, films: Film[]): Times | null {
       }
       cinemas[c as CinemaId] = { channel: v.channel, days };
     }
-    const soon = list(j.soon, 80).flatMap((s) => { is(known(s.film) && Number.isInteger(s.post)); return CINEMAS.some((c) => c.id === s.at) ? [{ film: s.film, at: s.at, day: opt<string>(s.day, (x) => DAY.test(x)), post: s.post }] : []; }); return { read: j.read, cinemas, titles, soon };
+    const soon = list(j.soon, 80).flatMap((s) => { is(known(s.film) && Number.isInteger(s.post)); return CINEMAS.some((c) => c.id === s.at) ? [{ film: s.film, at: s.at, day: opt<string>(s.day, (x) => DAY.test(x)), post: s.post }] : []; }); const shown = list(j.shown ?? [], 400); is(shown.every((x) => typeof x === 'string' && ID.test(x))); return { read: j.read, cinemas, titles, soon, shown };
   } catch { return null; }
 }
 const GENRES: Genre[] = ['action', 'comedy', 'animation', 'drama', 'family', 'horror', 'adventure', 'thriller'], HUES = ['#4f7fd0', '#b8576a', '#3f9a8c', '#c08a3e', '#7a68c8', '#5a9a52'];
@@ -45,7 +45,7 @@ export function readFilms(j: any): Film[] | null {
   try {
     const seen = new Set<string>();
     return list(j.films, 400).map((f) => { is(/^[a-z][a-z0-9-]{1,40}$/.test(f.id) && !seen.has(f.id) && WORDS.test(f.title) && (f.kind === 'film' || f.kind === 'play')); seen.add(f.id);
-      return { id: f.id, title: f.title, lines: linesOf(f.title), am: opt<string>(f.am, (x) => WORDS.test(x)), kind: f.kind, ethiopian: opt<boolean>(f.ethiopian, (x) => x === true), genre: opt<Genre>(f.genre, (x) => GENRES.includes(x)), age: opt<string>(f.age, (x) => /^[A-Z0-9+-]{1,6}$/.test(x)), minutes: opt<number>(f.minutes, (x) => Number.isInteger(x) && x > 20 && x < 400), tint: opt<string>(f.tint, (x) => /^#[0-9a-f]{6}$/.test(x)) ?? hue(f.id), trailer: opt<string>(f.trailer, (x) => /^[\w-]{11}$/.test(x)), keep: opt<[number, number]>(f.keep, (x) => Array.isArray(x) && x.length === 2 && x.every((n) => n > 0.2 && n <= 1)),
+      return { id: f.id, title: f.title, lines: opt<string[]>(f.lines, (x) => Array.isArray(x) && x.join(' ') === f.title) ?? linesOf(f.title), am: opt<string>(f.am, (x) => WORDS.test(x)), kind: f.kind, ethiopian: opt<boolean>(f.ethiopian, (x) => x === true), genre: opt<Genre>(f.genre, (x) => GENRES.includes(x)), age: opt<string>(f.age, (x) => /^[A-Z0-9+-]{1,6}$/.test(x)), minutes: opt<number>(f.minutes, (x) => Number.isInteger(x) && x > 20 && x < 400), tint: opt<string>(f.tint, (x) => /^#[0-9a-f]{6}$/.test(x)) ?? hue(f.id), trailer: opt<string>(f.trailer, (x) => /^[\w-]{11}$/.test(x)), keep: opt<[number, number]>(f.keep, (x) => Array.isArray(x) && x.length === 2 && x.every((n) => n > 0.2 && n <= 1)),
         soon: f.soon && { day: opt<string>(f.soon.day, (x) => DAY.test(x)), at: list(f.soon.at, 40).filter((c) => CINEMAS.some((x) => x.id === c)), post: opt<string>(f.soon.post, (x) => /^https:\/\/t\.me\/[A-Za-z]\w+\/\d+$/.test(x)) } }; });
   } catch { return null; }
 }
@@ -58,9 +58,11 @@ export const filmOf = (id: string) => FILMS.find((f) => f.id === id)!;
 export function use(t: unknown, f?: unknown): boolean {
   const films = f === undefined ? base : readFilms(f), next = films && readTimes(t, films); if (!films || !next) return false; const was = JSON.stringify([times?.cinemas, times?.titles, times?.soon, FILMS]); base = films; times = next;
   const all = films.map((x) => ({ ...x })); for (const [id, x] of Object.entries(times.titles)) all.push({ id, title: x.title, lines: linesOf(x.title), am: x.am, kind: x.play ? 'play' : 'film', ethiopian: x.ethiopian, minutes: x.minutes, tint: hue(id) });
-  for (const s of times.soon) { const x = all.find((y) => y.id === s.film)!; x.soon = { day: x.soon?.day ?? s.day, at: [...new Set([...(x.soon?.at ?? []), s.at])], post: x.soon?.post ?? `https://t.me/${times.cinemas[s.at]?.channel}/${s.post}` }; }
+  for (const s of times.soon) { const x = all.find((y) => y.id === s.film)!; x.soon = { day: s.day ?? x.soon?.day, at: [...new Set([...(x.soon?.at ?? []), s.at])], post: x.soon?.post ?? `https://t.me/${times.cinemas[s.at]?.channel}/${s.post}` }; }
   FILMS.splice(0, FILMS.length, ...all); return was !== JSON.stringify([times.cinemas, times.titles, times.soon, FILMS]);
 }
+/** When the times in use were read. */
+export const readAt = () => Date.parse(times.read);
 if (!use(timesFile, filmsFile)) throw new Error('shared/times.json or shared/films.json is not right');
 export const DAYS_AHEAD = 10;
 const posted = (day: string, cinema: CinemaId) => times.cinemas[cinema]?.days[day];
@@ -97,12 +99,12 @@ export const unreadAt = (cinema: CinemaId, now = Date.now()) => { const t = addi
 /** On at a cinema now or on a posted day ahead. A film nobody shows any more drops out by itself. */
 export const showing = (now = Date.now()) => { const on = new Set(CINEMAS.flatMap((c) => openDays(c.id, now).flatMap((d) => showsOn(d, c.id).filter((s) => isOpen(s, now)).map((s) => s.film)))); return FILMS.filter((f) => on.has(f.id)); };
 /** Announced and not on yet, soonest known day first. */
-export const coming = (now = Date.now()) => { const on = new Set(showing(now).map((f) => f.id)), t = addisDay(now); return FILMS.filter((f) => f.soon && !on.has(f.id) && !(f.soon.day && f.soon.day < t)).sort((a, b) => (a.soon!.day ?? '9').localeCompare(b.soon!.day ?? '9')); };
+export const coming = (now = Date.now()) => { const on = new Set(showing(now).map((f) => f.id)), t = addisDay(now); return FILMS.filter((f) => f.soon && !on.has(f.id) && !times.shown.includes(f.id) && !(f.soon.day && f.soon.day < t)).sort((a, b) => (a.soon!.day ?? '9').localeCompare(b.soon!.day ?? '9')); };
 
 /** What became of a showing somebody holds a ticket for. `none`: nothing new has been posted about that day. */
 export type Standing = { state: 'same' | 'none' | 'gone' | 'unsure' } | { state: 'moved'; to: Show };
 export function standing(s: Show): Standing {
   const p = posted(s.day, s.cinema); if (!p) return { state: 'none' }; if (p.unread) return { state: 'unsure' }; const film = showsOn(s.day, s.cinema).filter((x) => x.film === s.film); if (film.some((x) => x.id === s.id)) return { state: 'same' };
   const min = (x: Show) => Math.abs(showStart(x.day, x.time) - showStart(s.day, s.time)); const at = film.filter((x) => x.time === s.time); if (at.length && p.split) return { state: 'same' };
-  const to = [...film].sort((a, b) => min(a) - min(b) || Number(b.hall === s.hall) - Number(a.hall === s.hall))[0]; return to ? { state: 'moved', to } : { state: 'gone' };
+  const to = [...film].sort((a, b) => min(a) - min(b) || Number(b.hall === s.hall) - Number(a.hall === s.hall))[0]; return to ? { state: 'moved', to } : p.aside.some((x) => x.film === s.film) ? { state: 'unsure' } : { state: 'gone' };
 }

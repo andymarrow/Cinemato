@@ -6,6 +6,7 @@ import type { Booking } from '../lib/booking';
 import type { Cinema } from '../lib/layout';
 import { store } from '../lib/store';
 import { hash } from '../lib/audience';
+import { showStart } from '../lib/time';
 import { calendar, endOf, mapLink, startOf } from '../lib/tonight';
 
 /** android/.../Phone.java */
@@ -32,6 +33,12 @@ export const canRemind = (b: Booking, now = Date.now()) => native && startOf(b) 
 export async function remind(b: Booking, title: string, body: string): Promise<'on' | 'off' | 'no'> {
   if (reminded(b)) { await LocalNotifications.cancel({ notifications: [{ id: id(b) }] }); ring(bells().filter((x) => x !== b.code)); return 'off'; }
   if ((await LocalNotifications.requestPermissions()).display !== 'granted') return 'no'; await LocalNotifications.schedule({ notifications: [{ id: id(b), title, body, schedule: { at: new Date(startOf(b) - AHEAD), allowWhileIdle: true }, isExactNotification: false }] }); ring([...bells(), b.code]); return 'on';
+}
+
+/** A showing was moved: the bell moves with it, once, and says what changed. */
+export async function follow(b: Booking, to: { id: string; day: string; time: string }, title: string, body: string) {
+  const KEY = 'century.belled', done = store.read<Record<string, string>>(KEY, {}); if (!native || done[b.code] === to.id + title) return; const at = Math.max(Date.now() + 5e3, showStart(to.day, to.time) - AHEAD);
+  await LocalNotifications.cancel({ notifications: [{ id: id(b) }] }); await LocalNotifications.schedule({ notifications: [{ id: id(b), title, body, schedule: { at: new Date(at), allowWhileIdle: true }, isExactNotification: false }] }); store.set(KEY, JSON.stringify({ ...done, [b.code]: to.id + title }));
 }
 
 // ---- the display stays on while someone is reading your ticket ---------------

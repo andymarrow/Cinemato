@@ -79,7 +79,7 @@ def called_off(text, posted):
 COMING = re.compile(r'coming soon|\bis coming\b|\bcoming to\b|\bstarts\b|\bbegins? screening\b|\bhits\b|\bhitting\b|\barrives?\b|\bopens?\b|\bpremieres?\b|days? away from|showing tomorrow|\bin theaters\b|በቅርብ ቀን|በቅርቡ', re.I)
 def announced(text, posted, films):
     """(film or None, title, opening day or None) from words that say a film is on its way; None when the post says nothing of the kind. `film` None means it could not be told which."""
-    if not COMING.search(text) or re.search(r'now showing', text, re.I): return None
+    if not COMING.search(text) or re.search(r'now showing|schedule', text, re.I): return None
     t = plain(text.replace('_', ' ')); on = [f for f in films if any(len(plain(n)) > 7 and plain(n) in t for n in [f['title'], *f.get('also', [])]) or f.get('am') and re.search('[«"“”] ?' + f['am'] + ' ?[»"“”]', text)]
     if len(on) != 1:
         m = re.findall(r'(?:coming soon|በቅርቡ|በቅርብ ቀን)[^\w\n«"“]{0,8}[«"“]([^«»"“”\n]{3,48})[»"”]', text, re.I) if not on else []

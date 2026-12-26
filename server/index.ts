@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomInt } from 'node:crypto';
 import { CINEMAS, hallOf, seatsOf, MAX_PARTY } from '../src/lib/layout.ts';
 import { findShow, isOpen, showsOn, openDays, FILMS } from '../src/lib/programme.ts';
+import { refresh } from '../src/lib/refresh.ts';
 import { cleanPhone } from '../src/lib/booking.ts';
 import { addDays, addisDay } from '../src/lib/time.ts';
 import { Holding, Limit } from './limit.ts';
@@ -98,7 +99,7 @@ export function serve(desk: ReturnType<typeof open>, { writes = 10, reads = 60, 
       if (req.method === 'OPTIONS') return send(204, {});
       if (!(req.method === 'GET' ? read : write).take(who)) slow();
       if (at === 'GET programme') { const c = CINEMAS.find((x) => x.id === (p[1] ?? 'century')); if (!c) throw new Http(404, 'no_such_cinema'); return send(200, { cinema: c.id, films: FILMS, days: openDays(c.id).map((d) => ({ day: d, shows: showsOn(d, c.id) })) }); }
-      if (at === 'GET cinemas') return send(200, CINEMAS.map(({ id, name, am, area, at, posted, halls }) => ({ id, name, am, area, at, posted, halls: halls.map((h) => ({ id: h.id, no: h.no, seats: seatsOf(h).length })) })));
+      if (at === 'GET cinemas') return send(200, CINEMAS.map(({ id, name, am, area, at, halls }) => ({ id, name, am, area, at, posted: openDays(id).length > 0, halls: halls.map((h) => ({ id: h.id, no: h.no, seats: seatsOf(h).length })) })));
       if (at === 'GET shows' && p[2] === 'seats') return send(200, { taken: desk.taken(p[1], u.searchParams.get('holder') ?? '') });
       if (at === 'PUT holds') { const b = await body(req), n = Array.isArray(b?.seats) ? b.seats.length : 0, holder = String(b?.holder); if (!holding.room(who, holder, n)) slow(); const r = desk.hold(b); holding.keep(who, holder, n, r.until); return send(200, r); }
       if (at === 'DELETE holds' && p[1]) { holding.free(who, p[1]); return send(200, desk.release(p[1])); }
@@ -113,6 +114,6 @@ export function serve(desk: ReturnType<typeof open>, { writes = 10, reads = 60, 
 }
 
 if (import.meta.main ?? process.argv[1]?.endsWith('server/index.ts')) {
-  const port = Number(process.env.PORT ?? 8787);
+  const port = Number(process.env.PORT ?? 8787); refresh(); setInterval(() => refresh(), 15 * 60e3).unref();   // the same posted times the app uses
   serve(open(process.env.DB ?? 'cinemato.db'), { proxy: process.env.PROXY === '1', writes: Number(process.env.WRITES) || undefined, reads: Number(process.env.READS) || undefined }).listen(port, () => console.log(`Booking desk on :${port}`));
 }

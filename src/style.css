@@ -196,3 +196,8 @@ body::after { content: ''; position: fixed; inset: 0; z-index: 4; background: #2
 @media (min-aspect-ratio: 105/100) and (min-height: 640px) { .film .still { height: 118px; } }
 html[lang=am] .place .soon > span { font-size: 16px; margin: 0; } html[lang=am] .place .soon b { margin: 0; }
 /* ---- end of city ---- */
+
+/* ---- where the times come from ---- */
+.source { display: block; width: fit-content; margin: 8px 6px -8px; padding: 6px 0; font-size: 13px; font-weight: 520; color: rgb(255 255 255 / .66); text-decoration: none; } .source:active { color: #fff; }
+a.pane { text-decoration: none; } .pane.aside { background: var(--cell); color: rgb(255 255 255 / .86); box-shadow: none; animation: none; } .pane.aside span { color: inherit; opacity: .7; }
+.change { display: block; margin-top: 10px; padding: 9px 12px; border-radius: 14px; background: #2a1c07; color: #ffd08a; font-size: 15px; font-weight: 620; line-height: 1.3; text-decoration: none; }
