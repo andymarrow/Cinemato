@@ -9,7 +9,7 @@ import { lang, setLang, t, tc } from './lib/i18n';
 import { dateLabel, timeLabel } from './lib/time';
 import { FILMS, filmOf, filmsAt, isOpen, openDays, showsOn, type Film, type Show } from './lib/programme';
 import { aisleTo, CINEMAS, cinemaOf, dims, hallOf, MAX_PARTY, pickBlock, seatsOf, viewFrom, type Cinema, type CinemaId, type HallId, type Seat } from './lib/layout';
-import { cleanPhone, desk, keep, Offline, saved, SeatsTaken, type Booking } from './lib/booking';
+import { cleanPhone, desk, keep, Enough, Offline, saved, SeatsTaken, type Booking } from './lib/booking';
 import { store } from './lib/store';
 import { Trip } from './lib/trip';
 import { Trailer } from './ui/trailer';
@@ -293,7 +293,7 @@ export class App {
   }
   /** Somebody else was faster: say so, and offer the nearest seats straight away. */
   private async lost(e: unknown) {
-    fx.no(); if (!(e instanceof SeatsTaken)) { this.toast(e instanceof Offline ? t().offline : t().failed); return; } const still = this.trip.here(), taken = await desk.taken(this.show!).catch(() => new Set([...this.taken, ...e.seats])); if (!still()) return; this.taken = taken; const h = hallOf(this.show!.hall); const m = this.stage.halls.get(this.show!.hall)!; m.setAudience(this.taken, this.show!.id);
+    fx.no(); if (!(e instanceof SeatsTaken)) { this.toast(e instanceof Offline ? t().offline : e instanceof Enough ? t().enough : t().failed); return; } const still = this.trip.here(), taken = await desk.taken(this.show!).catch(() => new Set([...this.taken, ...e.seats])); if (!still()) return; this.taken = taken; const h = hallOf(this.show!.hall); const m = this.stage.halls.get(this.show!.hall)!; m.setAudience(this.taken, this.show!.id);
     const near = this.focus ? [...seatsOf(h)].sort((a, b) => Math.abs(a.row - this.focus!.row) * 1.6 + Math.abs(a.col - this.focus!.col) - Math.abs(b.row - this.focus!.row) * 1.6 - Math.abs(b.col - this.focus!.col)) : seatsOf(h); let p: Seat[] = []; for (const s of near) { if (this.taken.has(s.id)) continue; p = pickBlock(h, this.taken, this.party, s); if (p.length) break; }
     if (this.screen !== 'seats') this.stand(); if (p.length) this.pick(p, p[Math.floor(p.length / 2)]); this.toast(t().moved);
   }

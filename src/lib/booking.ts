@@ -6,6 +6,7 @@ import { store } from './store.ts';
 export interface Booking { code: string; show: Show; seats: string[]; name: string; phone: string; total: number; at: number; view?: string; preview: boolean }
 export class SeatsTaken extends Error { seats: string[]; constructor(seats: string[]) { super('taken'); this.seats = seats; } }
 export class Offline extends Error {}
+/** This phone number has all the bookings it can have for this show. */ export class Enough extends Error {}
 
 export interface Desk {
   taken(show: Show): Promise<Set<string>>;
@@ -55,6 +56,7 @@ class RemoteDesk implements Desk {
     catch { throw new Offline(); }
     const j = await r.json().catch(() => ({}));
     if (r.status === 409) throw new SeatsTaken(j.seats ?? []);
+    if (r.status === 403) throw new Enough();
     if (!r.ok) throw new Error(j.error ?? 'failed');
     return j;
   }
