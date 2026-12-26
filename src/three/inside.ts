@@ -12,7 +12,9 @@ export const DEVELOP = /* glsl */ `
 /** Light as it travels in a hall: how much the picture spills, what a polished thing mirrors, and house lamps that can go out row by row. */
 export const HALL = /* glsl */ `
   uniform vec2 uScreen; uniform vec3 uCentre; uniform vec4 uGrid; uniform vec4 uRoom; uniform float uHouse, uOn, uDusk, uTime;
-  float lit(float z){ float e = 1.15 - 1.3*uDusk; return uHouse*1.4*(1. - smoothstep(e - .15, e, z/uRoom.y)); }
+  float lit(float z){ float e = 1.15 - 1.3*uDusk; return uHouse*(1. - smoothstep(e - .15, e, z/uRoom.y)); }
+  float power(float h){ return .07 + 2.7*h + 2.9*h*h; } // how bright the house is for each place of the dimmer: nearly dark, evening, well lit, cleaning time
+  vec3 fill(vec3 c){ return c + vec3(.085,.082,.084)*(.25 + .75*clamp(dot(c, vec3(.33))*9., 0., 1.)); } // light that has been round the room many times
   vec3 picture(vec3 p, vec3 R, float rough){ if (R.z > -.02) return vec3(0.); float t = (.08 - p.z)/R.z, w = rough*t/uScreen.x*1.1; vec2 q = ((p + R*t).xy - uCentre.xy)/uScreen; vec2 b = vec2(w, w*2.39) + .004, e = 1. - smoothstep(vec2(.5) - b, vec2(.5) + b, abs(q));
     return textureLod(uFilm, clamp(q, vec2(-.47), vec2(.47)) + .5, log2(1. + w*900.)).rgb*e.x*e.y*uFilmGain*uOn; }
   float lamps(vec3 p, vec3 R, float rough){ if (R.y < .05) return 0.; float t = (uRoom.z - p.y)/R.y, w = .008 + pow(rough*t, 2.)*.6; vec2 q = ((p + R*t).xz - uGrid.xy)/uGrid.zw; vec2 i = clamp(floor(q + .5), vec2(0.), uRoom.xw*vec2(0.,1.) + vec2(floor(-uGrid.x*2./uGrid.z + .5), 0.)); vec2 d = (q - i)*uGrid.zw; return .008/w*exp(-dot(d, d)/w)*step(0., p.y); }`;
@@ -23,11 +25,11 @@ const grid = (h: Hall) => { const d = dims(h), n = Math.max(2, Math.round((d.len
 export const roomUniforms = (h: Hall, s: Share) => { const d = dims(h), g = grid(h); return { uScreen: { value: new THREE.Vector2(h.screenW, h.screenW / SCREEN_RATIO) }, uCentre: { value: new THREE.Vector3(0, h.screenY + h.screenW / SCREEN_RATIO / 2, 0) }, uGrid: { value: new THREE.Vector4(g.x, g.z, g.dx, g.dz) }, uRoom: { value: new THREE.Vector4(d.width, d.length, h.height - 0.4, g.n - 1) }, uFilm: light.uFilm, uFilmGain: light.uFilmGain, uTime: light.uTime, ...s } as Record<string, THREE.IUniform>; };
 
 /** Turns a grey height sheet into bumps (red, green) and height (blue), once, on the graphics chip. */
-export function relief(r: THREE.WebGLRenderer, t: THREE.Texture, aniso: number) {
-  const im = t.image as { width: number; height: number }, rt = new THREE.WebGLRenderTarget(im.width, im.height, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, anisotropy: aniso });
+export function relief(r: THREE.WebGLRenderer, t: THREE.Texture, aniso: number, had?: THREE.WebGLRenderTarget) {
+  const im = t.image as { width: number; height: number }, rt = had ?? new THREE.WebGLRenderTarget(im.width, im.height, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, anisotropy: aniso });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace;
   const m = new THREE.ShaderMaterial({ depthTest: false, uniforms: { t: { value: t }, s: { value: new THREE.Vector2(1 / im.width, 1 / im.height) } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; uniform vec2 s; varying vec2 v; float h(float x, float y){ return texture2D(t, v + s*vec2(x, y)).r; } void main(){ gl_FragColor = vec4(.5 + (h(-1.,0.) - h(1.,0.)), .5 + (h(0.,-1.) - h(0.,1.)), h(0.,0.), 1.); }' });
-  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(); q.frustumCulled = false; s.add(q); r.setRenderTarget(rt); r.render(s, new THREE.Camera()); r.setRenderTarget(null); m.dispose(); q.geometry.dispose(); t.dispose(); return rt.texture;
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(); q.frustumCulled = false; s.add(q); r.setRenderTarget(rt); r.render(s, new THREE.Camera()); r.setRenderTarget(null); m.dispose(); q.geometry.dispose(); return rt;
 }
 
 /** d: relief sheet, m: its size in metres, b: depth of the bumps, v: how much height darkens, g: larger unevenness, r: roughness (1 is dead matt), f: mirror strength, x: extra shader. */
@@ -39,7 +41,7 @@ const STUFF: Record<string, Stuff> = {
   wood: { d: 't-wood', m: 1.3, v: 1, g: 0, r: 0.3, f: 0.05 }, grille: { c: '#2a2b2f', d: 'grille', m: 0.04, b: 0.8, v: 1.9, g: 0.1, r: 0.5, f: 0.05 }, booth: { c: '#0b0f14', d: 'leather', m: 1, b: 0, v: 0, g: 0, r: 0.03, f: 0.12 }, hred: { c: '#a11e18', d: 'leather', m: 0.2, b: 0.2, v: 0.1, g: 0.1, r: 0.2, f: 0.05 }, mark: { c: '#1b1c1f', d: 'brush', m: 0.2, r: 0.4, f: 0.08 },
 };
 /** Things that shine: colour, strength, and how much stays on when the house goes dark. */
-const SHINE: Record<string, [string | null, number, number]> = { wash: [null, 3.4, 0.05], step: ['#ffcf9a', 2.4, 0.42], down: ['#ffe9cc', 9, 0], hcove: ['#ffcf9a', 4.2, 0.06], sign: ['#ffffff', 1.15, 0.6], lens: ['#dfe8ff', 6, 0] };
+const SHINE: Record<string, [string | null, number, number]> = { wash: [null, 4.2, 0.16], step: ['#ffcf9a', 2.4, 0.42], down: ['#ffe9cc', 9, 0], hcove: ['#ffcf9a', 4.2, 0.06], sign: ['#ffffff', 1.15, 0.6], lens: ['#dfe8ff', 6, 0] };
 const LAMPS = ['wash', 'step', 'down', 'hcove', 'sign', 'lens']; const cache = new Map<string, THREE.ShaderMaterial>();
 export function clearInside() { cache.forEach((m) => m.dispose()); cache.clear(); }
 
@@ -61,9 +63,9 @@ export function inside(name: string, o: Room): THREE.ShaderMaterial {
       vec2 q = ${name === 'mark' ? 'vL.xz' : 'vUv'}*${(1 / (s.m ?? 1)).toFixed(4)}; vec4 d = texture2D(tD, q); ${s.g ? 'vec4 g = texture2D(tD, q*.083 + .37);' : 'vec4 g = vec4(.5);'}
       ${wood ? 'vec3 a = uCol*mix(vec3(1.), d.rgb*2.5, .85), n = N;' : `vec3 n = normalize(N + (T*(d.r - .5) + B*(d.g - .5))*${((s.b ?? 0) * 2).toFixed(3)}), a = uCol*(1. + (d.b - .5)*${(s.v ?? 0).toFixed(3)})*(1. + (g.b - .5)*${((s.g ?? 0) * 2.4).toFixed(3)});`} ${s.x ?? ''} ${name === 'mark' ? 'a = mix(uCol, vec3(.62,.60,.54), texture2D(tMap, vUv).r);' : ''}
       vec3 L = normalize(uCentre - vL); float h = lit(vL.z), top = dot(n - N, abs(N.y) > .75 ? normalize(vec3(.5,.4,.77)) : up);
-      vec3 house = texture2D(lightMap, vLm).rgb*8.*h*clamp(1. + 1.2*top, .4, 1.7), film = texture2D(tFilm, vLm).rgb*2.*filmLight(vL, uScreen)*uOn*(6. - 2.4*uHouse)*clamp(1. + 1.1*dot(n - N, L)/max(dot(N, L), .25), .45, 1.7); vec3 e = house + film; float nv = max(dot(n, V), 0.), F = pow(1. - nv, 5.);
+      vec3 house = fill(texture2D(lightMap, vLm).rgb*8.)*power(h)*clamp(1. + 1.2*top, .4, 1.7), film = texture2D(tFilm, vLm).rgb*2.*filmLight(vL, uScreen)*uOn*(9. - 5.*uHouse)*clamp(1. + 1.1*dot(n - N, L)/max(dot(N, L), .25), .45, 1.7); vec3 e = house + film; float nv = max(dot(n, V), 0.), F = pow(1. - nv, 5.);
       vec3 c = a*e; c += a*e*sheen*pow(1. - nv, 2.5)*1.6; ${rough < 1 ? `float f = mix(${(s.f ?? 0.04).toFixed(3)}, 1., F*${(1 - rough * 0.7).toFixed(2)}); vec3 R = reflect(-V, n), tint = ${(s.f ?? 0) > 0.3 ? 'a*2.2' : 'vec3(1.)'}; float seen = clamp(dot(e, vec3(.33))*2.5, 0., 1.); ${(s.f ?? 0) > 0.3 ? 'c *= .45;' : ''}
-      c += tint*f*(picture(vL, R, ${rough.toFixed(2)})*1.1*step(0., dot(R, vec3(0.,0.,-1.))) + uCol0()*lamps(vL, R, ${rough.toFixed(2)})*h*7.*seen + e*.55);` : 'c += e*F*.05;'}
+      c += tint*f*(picture(vL, R, ${rough.toFixed(2)})*1.1*step(0., dot(R, vec3(0.,0.,-1.))) + uCol0()*lamps(vL, R, ${rough.toFixed(2)})*h*12.*seen + e*.55);` : 'c += e*F*.05;'}
       gl_FragColor = expose(c, vE); }`.replace('uCol0()', 'vec3(1.,.90,.74)') });
   }
   m.name = key; cache.set(key, m); return m;

@@ -8,7 +8,7 @@ import { hash, rng } from '../lib/audience';
 
 /** Rendering layers: the wide camera gets light seats, the seated camera gets detailed ones. */
 export const FAR = 1, NEAR = 2;
-const NEAREST = 42, WIDTH = { modern: 0.6, shell: 0.55, club: 0.54, recliner: 0.8 }; const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3();
+const NEAREST = 12, WIDTH = { modern: 0.6, shell: 0.55, club: 0.54, recliner: 0.8 }; const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3();
 
 /** Where a head turns: the middle of the band between shoulders and head. */
 const necks = new WeakMap<THREE.BufferGeometry, THREE.Vector3>();
@@ -78,8 +78,10 @@ export class HallModel {
   private fill(m: THREE.InstancedMesh, list: [THREE.Matrix4, number][]) { const id = m.geometry.getAttribute('aId') as THREE.InstancedBufferAttribute, no = m.geometry.getAttribute('aNo') as THREE.InstancedBufferAttribute | undefined; m.count = Math.min(list.length, id.count); for (let j = 0; j < m.count; j++) { const [a, i] = list[j]; m.setMatrixAt(j, a); id.setX(j, i); no?.setX(j, this.seats[i].row * 64 + this.seats[i].col + 1); } m.instanceMatrix.needsUpdate = true; id.needsUpdate = true; if (no) no.needsUpdate = true; }
   /** Full detail goes to the chairs and people around you, the rest of the hall is lighter. */
   /** Whether the viewer has turned round. Until then nothing behind them is drawn. */ private around = false; look(v: boolean) { if (v !== this.around) { this.around = v; const p = this.at.clone(); this.at.set(0, -99, 0); this.focus(p); } }
+  /** Every stitch around you when you sit there; less while the view is a small window. */ private fineView = false; closeUp(v: boolean) { if (v !== this.fineView) { this.fineView = v; const p = this.at.clone(); this.at.set(0, -99, 0); this.focus(p); } }
+  /** What the overview draws of this hall besides its walls. */ crowd(v: boolean) { this.group.children.forEach((o) => { if (o instanceof THREE.InstancedMesh && o.layers.isEnabled(FAR)) o.visible = v; }); }
   focus(p: THREE.Vector3) {
-    if (p.distanceToSquared(this.at) < 0.09) return; this.at.copy(p); const step = (x: number, z: number) => { const d = (x - p.x) ** 2 + (z - p.z) ** 2 * (z > p.z ? 2.5 : 0.55); return d < 5.5 ? 0 : d < 30 ? 1 : 2; }; const seen = (z: number) => this.around || z < p.z + 1.6;
+    if (p.distanceToSquared(this.at) < 0.09) return; this.at.copy(p); const step = (x: number, z: number) => { const d = (x - p.x) ** 2 + (z - p.z) ** 2 * (z > p.z ? 2.5 : 0.55); return d < 5.5 ? (this.fineView ? 0 : 1) : d < 30 ? 1 : 2; }; const seen = (z: number) => this.around || z < p.z + 1.6;
     const S: [THREE.Matrix4, number][][] = [[], [], []]; this.seats.forEach((s, i) => { if (seen(s.z)) { const k = step(s.x, s.z); S[!k && S[0].length >= NEAREST ? 1 : k].push([this.place[i], i]); } }); this.fill(this.fine, S[0]); this.fill(this.rough, S[1]); this.fill(this.less, S[2]);
     this.people.forEach((m, k) => { const G: [THREE.Matrix4, number][][] = [[], [], []]; for (const g of this.guests) { const s = this.seats[g.i]; if (g.k === k && seen(s.z)) { const l = step(s.x, s.z); G[!l && G[0].length >= NEAREST ? 1 : l].push([g.m, g.seed]); } } G.forEach((l, i) => this.fill(m[i + 1], l)); });
   }
