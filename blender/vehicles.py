@@ -157,7 +157,7 @@ def body(n, sp, fine=True):
     for f in bm.faces:
         f.smooth = True; nn = f.normal; ax, ay, az = abs(nn.x), nn.z, -nn.y; cc = f.calc_center_median(); zc, yc = -cc.y + L / 2, cc.z
         slope = (smooth(sp['roof'], zc + .04, .03) - smooth(sp['roof'], zc - .04, .03)) / .08; pane = yc > belt - .01 and abs(slope) > .3 and ax < .6
-        front = pane and slope > 0 or (yc <= belt - .01 or n == 'minibus') and zc < sp['nose'] * .45 or n == 'tram' and abs(az) > max(ax, .3) and zc < L / 2 and ay < .9; rear = pane and slope < 0 or zc > L - sp['tail'] * .55 and ay < .86 or n == 'tram' and abs(az) > max(ax, .3) and zc > L / 2 and ay < .9
+        front = pane and slope > 0 or (yc <= belt - .01 or n == 'minibus') and zc < sp['nose'] * .45 or n == 'tram' and abs(az) > max(ax, .3) and zc < L / 2 and ay < .9; rear = pane and slope < 0 or zc > L - max(sp['tail'] * .55, .075) and ay < .86 or n == 'tram' and abs(az) > max(ax, .3) and zc > L / 2 and ay < .9
         if n == 'tram': front, rear = (abs(az) > max(ax, .3) and ay < .9 and q_ for q_ in (zc < L / 2, zc > L / 2))
         for l in f.loops:
             x, y, z = l.vert.co.x, l.vert.co.z, -l.vert.co.y + L / 2; oy = sp['y0'] + 4

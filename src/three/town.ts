@@ -45,7 +45,7 @@ function facade(o: { tone?: string; fade?: { value: number }; gone?: { uId: THRE
           bool curtain = ${own ? 'false' : 'fl > 4.5 && k > .55'}; vec2 lo = curtain ? vec2(.02,.20) : vec2(.20,.28), hi = curtain ? vec2(.98,.98) : vec2(.80,.80); bool shop = ${own ? 'false' : 'f < .5 && fl > 1.5 && I.y > 6. && rand(id, 7.) > .3'}; if (shop) { lo = vec2(.05,.03); hi = vec2(.95,.70); }
           vec2 e = (g - (lo + hi)*.5)*cell, hs = (hi - lo)*.5*cell; float win = step(max(abs(e.x) - hs.x, abs(e.y) - hs.y), 0.)*(1. - top)*step(3.2, I.y)*step(0., yy); if (rand(id*3., c) < .12 && !curtain && !shop) win = 0.; vec2 e2 = hs - abs(e);
           a *= .90 + .16*n1.b; float slab_ = 1. - smoothstep(.035, .05 + px.y/F, min(g.y, 1. - g.y)); a *= 1. - .22*slab_*step(2.5, fl); if (curtain) a = mix(a, vec3(.40,.42,.44), .6);
-          float run = smoothstep(.36, .80, n2.r*.62 + n1.g*.42); a *= 1. - .48*run*(curtain ? .4 : 1.); float sill = step(abs(e.x), hs.x)*step(e.y, -hs.y)*exp((e.y + hs.y)*2.2); a *= 1. - .30*sill*n2.g*2.; a = mix(a, vec3(.19,.125,.085), clamp(exp(-y*1.1)*(.25 + n2.g*.8), 0., .75)); a *= mix(1., .55, exp(-y*.9)*.8);
+          float run = smoothstep(.36, .80, n2.r*.62 + n1.g*.42); a *= 1. - .32*run*(curtain ? .4 : 1.); float sill = step(abs(e.x), hs.x)*step(e.y, -hs.y)*exp((e.y + hs.y)*2.2); a *= 1. - .30*sill*n2.g*2.; a = mix(a, vec3(.19,.125,.085), clamp(exp(-y*1.1)*(.25 + n2.g*.8), 0., .75)); a *= mix(1., .55, exp(-y*.9)*.8);
           vec3 T = normalize(cross(vec3(0.,1.,0.), N)); vec3 r = vec3(dot(v, T)*F/cell.x, v.y, max(-dot(v, N), .05)); vec3 sk = skylight(N);
           if (raw) { float slb = step(g.y, .10) + step(abs(g.x - .5), .06); a = mix(vec3(.022), vec3(.33,.31,.29)*(.8 + .3*n1.g), min(slb, 1.)); open = min(slb, 1.)*.8 + .2; }
           else if (win > .5) { float on; bool shut_ = shop && rand(id + 3., c) < .42; vec2 cc = vec2(c + g.x, f + g.y);
@@ -69,7 +69,7 @@ export function sides(list: number[][], y0: number, y1: number, tone: string, fa
 }
 /** Walls and roofs of the town in one mesh, and on the nearer roofs what stands on roofs in Addis: tanks, dishes, parapets, rods for the next floor. */
 function outlines(bin: Int16Array, half: number, back: number) {
-  const pos: number[] = [], nor: number[] = [], inf: number[] = [], b = new Build(), r = rng(23); let o = 1; const n = bin[0];
+  const pos: number[] = [], nor: number[] = [], inf: number[] = [], b = new Build(), tag: number[] = [], r = rng(23); let o = 1; const n = bin[0];
   const tri = (p: number[][], u: number[], id: number, floors: number) => { const e = [0, 1, 2].map((i) => p[1][i] - p[0][i]), f = [0, 1, 2].map((i) => p[2][i] - p[0][i]); let N = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const l = Math.hypot(...N) || 1; let q = p, w = u; N = N.map((x) => x / l); if (N[1] < 0) { q = [p[0], p[2], p[1]]; w = [u[0], u[2], u[1]]; N = N.map((x) => -x); } q.forEach((x, i) => { pos.push(...x); nor.push(...N); inf.push(w[i], 0, id, floors); }); };
   for (let k = 0; k < n; k++) {
     const c = bin[o++], floors = bin[o++]; const q: P2[] = []; for (let i = 0; i < c; i++) q.push([bin[o++] / 10, bin[o++] / 10]);
@@ -86,13 +86,15 @@ function outlines(bin: Int16Array, half: number, back: number) {
     }
     for (const t of THREE.ShapeUtils.triangulateShape(q.map((p) => new THREE.Vector2(p[0], p[1])), [])) tri(t.map((i) => [q[i][0], Y0, q[i][1]]), t.map((i) => q[i][0]), id, floors);
     if (d > 210 || floors < 2) continue; // ---- roofs you can see onto
+    const first = b.p.length / 3;
     if (d < 170) q.forEach((p, i) => { const e = q[(i + 1) % c], l = Math.hypot(e[0] - p[0], e[1] - p[1]); if (l > 1) b.box((p[0] + e[0]) / 2, Y0, (p[1] + e[1]) / 2, l, 0.7, 0.18, id > 0.5 ? 'white' : 'concrete', -Math.atan2(e[1] - p[1], e[0] - p[0])); });
     const at = (): P2 => { const i = Math.floor(r() * c), f = 0.25 + r() * 0.45; return [cx + (q[i][0] - cx) * f, cz + (q[i][1] - cz) * f]; }; const Yr = Y0;
     for (let j = 0; j < 1 + Math.floor(r() * 2.4); j++) { const [x, z] = at(); if (r() < 0.6) { b.box(x, Yr, z, 1.3, 1.1 + r(), 1.3, 'rebar'); b.bar([x, Yr + 1.1, z], [x, Yr + 2.7, z], 0.62, 'tank', 12, 0.6); b.disc(x, Yr + 2.7, z, 0.62, 'tank', 12, 0.2); } else b.box(x, Yr, z, 2.6, 2.4, 2.2, 'concrete', id); }
     for (let j = 0; j < Math.floor(r() * 4); j++) { const [x, z] = at(), a = 2.2 + r(); b.bar([x, Yr, z], [x, Yr + 1.1, z], 0.03, 'metal', 4); const u = [Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45]; b.bar([x - u[2] * 0.1, Yr + 1.2, z + u[0] * 0.1], [x + u[2] * 0.35, Yr + 1.35, z - u[0] * 0.35], 0.62, 'metal', 10, 0.12); }
     if (id > 0.62) q.forEach((p) => { const f = 0.93; for (const s of [0, 0.22]) b.bar([cx + (p[0] - cx) * f + s, Yr, cz + (p[1] - cz) * f], [cx + (p[0] - cx) * f + s + 0.05, Yr + 1.1 + r() * 0.6, cz + (p[1] - cz) * f], 0.018, 'rebar', 3); });
+    for (let j = first; j < b.p.length / 3; j++) tag.push(id);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('inf', new THREE.Float32BufferAttribute(inf, 4)); return { walls: g, tops: b.done() };
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('inf', new THREE.Float32BufferAttribute(inf, 4)); const tops = b.done(); tops.setAttribute('tag', new THREE.Float32BufferAttribute(tag, 1)); return { walls: g, tops };
 }
 
 /** A tree for the distance: a third of its leaves, each of them larger. */
@@ -110,7 +112,7 @@ export function town(a: { id: CinemaId; gone: ReturnType<typeof screen>; map: To
     fragmentShader: `varying vec3 w; uniform sampler2D m, uNoise; ${OUTDOOR} uniform highp sampler2DShadow uShade; uniform mat4 uShadeM; void main(){ if (abs(w.x) < ${(a.half - 0.3).toFixed(2)} && w.z < -.5 && w.z > ${(a.back + 0.3).toFixed(2)}) discard; /* the building has its own floors, some below the street */ vec2 u = (w.xz + vec2(600.,620.))/1200.; vec4 t = texture2D(m, u); float o = max(abs(u.x-.5), abs(u.y-.5)); vec3 c = mix(t.rgb, vec3(.17,.135,.10), smoothstep(.44,.5,o)); vec4 n = texture2D(uNoise, w.xz*.23); c *= .70 + .6*n.g*(.5 + texture2D(uNoise, w.xz*.031).g); float s = max(uSun.y, 0.); vec3 q = (uShadeM*vec4(w, 1.)).xyz*.5 + .5; if (all(lessThan(abs(q.xy - .5), vec2(.495)))) s *= texture(uShade, vec3(q.xy, q.z - .0008)); c = c*(skylight(vec3(0.,1.,0.))*.85 + uSunC*s + vec3(1.,.66,.34)*(1. - t.a)*2.2*uLamp*step(o, .5)); gl_FragColor = vec4(film(mist(c, w)),1.); }` })); ground.position.y = -0.26; g.add(ground);
   // ---- the neighbourhood
   const near = outlines(a.bin, a.half, a.back), walls = new THREE.Mesh(near.walls, facade({ gone: a.gone, ground: a.ground })); walls.frustumCulled = false; g.add(walls); casters.push({ o: walls });
-  const laid: Laid = street(a.id, map, place, a.half, 5, line), stuff = built({ light: a.site, planar: true }); for (const q of [near.tops, laid.mesh]) { const m = new THREE.Mesh(q, stuff); m.frustumCulled = false; g.add(m); casters.push({ o: m }); }
+  const laid: Laid = street(a.id, map, place, a.half, 5, line), stuff = built({ light: a.site, planar: true }), roofs = built({ light: a.site, planar: true, gone: a.gone }); for (const [q, s] of [[near.tops, roofs], [laid.mesh, stuff]] as [THREE.BufferGeometry, THREE.Material][]) { const m = new THREE.Mesh(q, s); m.frustumCulled = false; g.add(m); casters.push({ o: m }); }
 
   // ---- trees and pots
   const leafy = thing('tree', { map: a.leaf }), leafShade = new THREE.ShaderMaterial({ colorWrite: false, side: THREE.DoubleSide, uniforms: { map: { value: a.leaf } }, vertexShader: 'attribute vec4 color; varying vec2 u; varying float g; void main(){ u = uv; g = color.g; gl_Position = projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D map; varying vec2 u; varying float g; void main(){ if (g > .5 && texture2D(map, u).a < .42) discard; gl_FragColor = vec4(1.); }' }); a.leaf.anisotropy = 4;

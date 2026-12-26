@@ -16,12 +16,12 @@ const MOOD: number[][] = [
   [-18, 0, 0, 0, .0035, .006, .017, .020, .017, .019, 0, 0, 0, .026, .021, .022, .010, .010, .014, 1.75, .0009, .34, 1],
   [-10, 0, 0, 0, .011, .020, .068, .046, .044, .072, .10, .040, .018, .062, .046, .060, .020, .021, .036, 1.62, .0009, .50, .6],
   [-6, 0, 0, 0, .032, .070, .215, .125, .130, .190, .42, .150, .050, .240, .125, .120, .058, .058, .100, 1.42, .0009, .52, .12],
-  [-3.6, 0, 0, 0, .062, .165, .390, .232, .272, .345, .92, .420, .150, .700, .330, .190, .110, .115, .185, 1.10, .0010, .40, 0],
-  [-1, .10, .04, .01, .135, .290, .580, .480, .500, .540, 1.50, .72, .26, 1.35, .70, .42, .225, .205, .300, .74, .0011, .34, 0],
-  [3, 4.6, 2.2, .72, .270, .470, .98, 1.15, .92, .74, 1.95, .98, .36, 2.5, 1.55, .92, .46, .42, .52, .46, .0011, .18, 0],
-  [10, 7.0, 4.5, 2.45, .400, .740, 1.55, 1.75, 1.62, 1.45, 1.6, 1.0, .52, 3.6, 2.9, 2.25, .86, .84, .96, .345, .0008, .08, 0],
-  [30, 10.2, 8.7, 6.9, .520, 1.02, 2.10, 2.05, 2.30, 2.55, .7, .6, .45, 4.8, 4.6, 4.3, 1.75, 1.85, 2.05, .255, .0005, .03, 0],
-  [57, 11.4, 10.3, 8.9, .480, 1.00, 2.15, 1.95, 2.35, 2.75, .4, .4, .35, 5.2, 5.1, 4.95, 2.05, 2.2, 2.45, .225, .0004, .02, 0]];
+  [-3.6, 0, 0, 0, .062, .165, .390, .232, .272, .345, .92, .420, .150, .700, .330, .190, .110, .115, .185, 1.10, .0008, .40, 0],
+  [-1, .10, .04, .01, .135, .290, .580, .480, .500, .540, 1.50, .72, .26, 1.35, .70, .42, .225, .205, .300, .78, .0008, .34, 0],
+  [3, 4.6, 2.2, .72, .270, .470, .98, 1.15, .92, .74, 1.95, .98, .36, 2.5, 1.55, .92, .46, .42, .52, .48, .0008, .18, 0],
+  [10, 7.0, 4.5, 2.45, .400, .740, 1.55, 1.75, 1.62, 1.45, 1.6, 1.0, .52, 3.6, 2.9, 2.25, .86, .84, .96, .38, .0008, .08, 0],
+  [30, 10.2, 8.7, 6.9, .520, 1.02, 2.10, 2.05, 2.30, 2.55, .7, .6, .45, 4.8, 4.6, 4.3, 1.75, 1.85, 2.05, .30, .0005, .03, 0],
+  [57, 11.4, 10.3, 8.9, .480, 1.00, 2.15, 1.95, 2.35, 2.75, .4, .4, .35, 5.2, 5.1, 4.95, 2.05, 2.2, 2.45, .27, .0004, .02, 0]];
 const RAD = Math.PI / 180, LAT = 9.02 * RAD, DEC = -23.4 * RAD;
 /** Height and compass bearing of the sun, in radians. Noon stands at 12:24 on the clock here. */
 export function sunAt(h: number) {
@@ -59,19 +59,19 @@ const SHADE = /* glsl */ `uniform highp sampler2DShadow uShade; uniform mat4 uSh
   float sunny(vec3 w, vec3 n){ float d = dot(n, uSun); if (d <= 0. || uSun.y < .005) return 0.; vec3 s = (uShadeM*vec4(w + n*(.10 + .16*(1. - d)), 1.)).xyz*.5 + .5; if (any(greaterThan(abs(s.xy - .5), vec2(.495)))) return d; return d*(texture(uShade, vec3(s.xy, s.z - .0004)) + texture(uShade, vec3(s.xy + vec2(.0003, .0004), s.z - .0004)))*.5; }`;
 
 // ---- what things are made of -----------------------------------------------
-export const GRAIN = ['plaster', 'render', 'concrete', 'asphalt', 'slabs', 'blocks', 'stone', 'soil', 'iron', 'wood'];
+export const GRAIN = ['plaster', 'concrete', 'asphalt', 'slabs', 'blocks', 'stone', 'soil', 'iron', 'wood'];
 /** Colour, scan, metres one scan covers, roughness, metal, relief, wear, glow, kind and two numbers for it. */
 export type Stuff = { c: string; t?: string; m?: number; r?: number; k?: number; n?: number; w?: number; glow?: number; kind?: number; a?: number; b?: number };
 export const KIND = { plain: 0, panel: 1, slats: 2, rooms: 3, sign: 4, road: 5, pane: 6, lit: 7, shutter: 8, cover: 9, leaf: 10, paint: 11, cloth: 12, small: 13, people: 14, film: 15 };
 const K = KIND; export const STUFF: Record<string, Stuff> = {
-  white: { c: '#dcdad4', t: 'plaster', m: 3.2, r: .72, w: .7 }, slab: { c: '#bdbab3', t: 'concrete', m: 3, r: .8, w: .9 }, panel: { c: '#dddcd7', r: .42, w: .55, kind: K.panel, a: 1.5, b: .75 }, louv: { c: '#1d1e22', r: .45, k: .4 }, louvb: { c: '#0b0c0e', r: .6 }, dark: { c: '#17191c', r: .38, k: .35, w: .3 }, metal: { c: '#a5a9ad', r: .34, k: .75, w: .35 },
+  white: { c: '#e8e6e0', t: 'plaster', m: 3.2, r: .72, w: .7 }, slab: { c: '#cfccc4', t: 'concrete', m: 3, r: .8, w: .65 }, panel: { c: '#dddcd7', r: .42, w: .55, kind: K.panel, a: 1.5, b: .75 }, louv: { c: '#1d1e22', r: .45, k: .4 }, louvb: { c: '#0b0c0e', r: .6 }, dark: { c: '#17191c', r: .38, k: .35, w: .3 }, metal: { c: '#a5a9ad', r: .34, k: .75, w: .35 },
   acp: { c: '#cdd3d8', r: .34, k: .12, w: .5, kind: K.panel, a: 1.22, b: .61 }, acpd: { c: '#8794a3', r: .34, k: .2, w: .5, kind: K.panel, a: 1.22, b: .61 }, acpw: { c: '#d9dbda', r: .36, w: .5, kind: K.panel, a: 1.6, b: 1.15 }, band: { c: '#c4ccd4', r: .32, k: .2, w: .55, kind: K.panel, a: 2.44, b: -.62 }, slats: { c: '#1d1917', r: .5, kind: K.slats }, seam: { c: '#33363b', r: .6 }, frame: { c: '#a9adb0', r: .4, k: .6 },
   win: { c: '#26323c', kind: K.rooms, a: 4, b: 3 }, wing: { c: '#22463f', kind: K.rooms, a: 2, b: 2 }, wind: { c: '#1c2024', kind: K.rooms, a: 2, b: 1 }, winc: { c: '#8a8c8c', kind: K.rooms, a: 3, b: 1 }, wint: { c: '#22487c', kind: K.rooms, a: 2, b: 2 }, sign: { c: '#ffffff', kind: K.sign },
   shopw: { c: '#ddd6ca', t: 'plaster', m: 3, r: .8 }, stone: { c: '#cfc8bb', t: 'stone', m: 2.6, r: .3, w: .3 }, counter: { c: '#b03420', r: .35 }, brass: { c: '#b98f45', r: .32, k: .85 }, roof: { c: '#8d8a84', t: 'concrete', m: 4, r: .95, w: 1.2 }, blue: { c: '#2a5f8e', r: .35, k: .4 }, glassb: { c: '#1d4a73', kind: K.pane },
   concrete: { c: '#9d9a93', t: 'concrete', m: 2.6, r: .9, w: 1 }, carpet: { c: '#6a2c39', r: 1 }, fabric: { c: '#bfb6a8', r: .95 }, wood: { c: '#8d5f3a', t: 'wood', m: 1.6, r: .5, w: .2 }, red: { c: '#b32c1e', r: .6 }, teal: { c: '#1f6c69', r: .9 }, navy: { c: '#223258', r: .85 }, mustard: { c: '#bf8a2b', r: .85 }, cream: { c: '#d8ccb4', r: .8 }, plum: { c: '#653b5d', r: .9 }, olive: { c: '#5f6940', r: .85 }, black: { c: '#121316', r: .4 }, paper: { c: '#e2dfd8', r: .8 },
   warm: { c: '#ffd9a8', glow: 3.4 }, warmsoft: { c: '#ffd3a0', glow: 1.6 }, cool: { c: '#e6f0ff', glow: 2.2 }, lamp: { c: '#ffe2ba', glow: 5 }, redl: { c: '#ff4a2e', glow: 1.7 }, screen: { c: '#7fb8ff', glow: 1.2 }, menu: { c: '#ffe2b6', glow: 1.3 }, tw: { c: '#4d4a45', kind: K.lit, a: 0 }, tc: { c: '#4d5056', kind: K.lit, a: 1 }, cove: { c: '#ffcb8e', glow: 2.6 }, green: { c: '#39d67a', glow: 1.4 },
-  stucco: { c: '#d9caa6', t: 'render', m: 4.2, r: .9, w: 1.25 }, granite: { c: '#5d5a58', t: 'stone', m: 1.8, r: .4, w: .5 }, terra: { c: '#a4552f', r: .5, w: .6, kind: K.panel, a: 1.5, b: .75 }, gold: { c: '#b8893a', r: .32, k: .85 }, glasst: { c: '#0f6257', kind: K.pane },
-  winb: { c: '#1f4a78', kind: K.rooms, a: 2, b: 1 }, wind2: { c: '#20262c', kind: K.rooms, a: 2, b: 1 }, acpg: { c: '#a9b0b6', r: .32, k: .25, w: .5, kind: K.panel, a: 1.5, b: .75 }, rend: { c: '#d3cfc2', t: 'render', m: 4.2, r: .9, w: 1.1 }, tan: { c: '#a8743f', r: .4, k: .25, w: .5, kind: K.panel, a: 1.5, b: .75 },
+  stucco: { c: '#d9caa6', t: 'plaster', m: 3.4, r: .9, w: 1.25 }, granite: { c: '#5d5a58', t: 'stone', m: 1.8, r: .4, w: .5 }, terra: { c: '#a4552f', r: .5, w: .6, kind: K.panel, a: 1.5, b: .75 }, gold: { c: '#b8893a', r: .32, k: .85 }, glasst: { c: '#0f6257', kind: K.pane },
+  winb: { c: '#1f4a78', kind: K.rooms, a: 2, b: 1 }, wind2: { c: '#20262c', kind: K.rooms, a: 2, b: 1 }, acpg: { c: '#a9b0b6', r: .32, k: .25, w: .5, kind: K.panel, a: 1.5, b: .75 }, rend: { c: '#ebe7dc', t: 'plaster', m: 3.4, r: .9, w: .7 }, tan: { c: '#a8743f', r: .4, k: .25, w: .5, kind: K.panel, a: 1.5, b: .75 },
   film: { c: '#ffffff', kind: K.film },
   // the street
   road: { c: '#4a4a4b', t: 'asphalt', m: 3.4, r: .86, n: .9, kind: K.road }, walk: { c: '#97938c', t: 'slabs', m: 3.2, r: .82, n: .9, w: .8, kind: K.road, a: 1 }, blocks: { c: '#8b7f76', t: 'blocks', m: 2.4, r: .85, n: 1, w: .8, kind: K.road, a: 1 }, tact: { c: '#b8953a', t: 'slabs', m: 1.2, r: .8, n: .6, w: .9 }, kerb: { c: '#a9a69f', t: 'concrete', m: 2, r: .85, w: 1 }, kerbw: { c: '#d2d0c8', t: 'concrete', m: 2, r: .8, w: 1.4 }, kerbk: { c: '#26262a', t: 'concrete', m: 2, r: .8, w: 1.4 }, kerby: { c: '#c79a1f', t: 'concrete', m: 2, r: .8, w: 1.4 },
@@ -82,19 +82,25 @@ const table = (() => { const d = new Float32Array(NAMES.length * 16); NAMES.forE
 export const stuffId = (n: string) => { const i = NAMES.indexOf(n); return i < 0 ? 0 : i; };
 
 /** Everything built: walls, frames, shop fittings, paving, kerbs, posts and stalls share this one material, so they are drawn in very few steps. */
-export function built(o: { light: { value: THREE.Texture | null }; fade?: { value: number }; planar?: boolean; cut?: string }) {
-  return new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: { ...(o.fade && { FADE: 1 }), ...(o.planar && { PLANAR: 1 }) }, uniforms: { ...world, uStuff: { value: table }, uLight: o.light, uFade: o.fade ?? { value: 1 } },
-    vertexShader: `attribute float mid; attribute vec2 uv1; uniform highp sampler2D uStuff; varying vec3 w, n; varying vec2 vT, vL; flat varying vec4 A, B, C; flat varying float D;
-      void main(){ int i = int(mid + .5)*4; A = texelFetch(uStuff, ivec2(i, 0), 0); B = texelFetch(uStuff, ivec2(i + 1, 0), 0); C = texelFetch(uStuff, ivec2(i + 2, 0), 0); D = texelFetch(uStuff, ivec2(i + 3, 0), 0).x; vec4 p = modelMatrix*vec4(position, 1.); w = p.xyz; n = normal; vT = uv;
+export function built(o: { light: { value: THREE.Texture | null }; fade?: { value: number }; planar?: boolean; gone?: { uId: THREE.IUniform; uGone: THREE.IUniform } }) {
+  return new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: { ...(o.fade && { FADE: 1 }), ...(o.planar && { PLANAR: 1 }), ...(o.gone && { GONE: 1 }) }, uniforms: { ...world, uStuff: { value: table }, uLight: o.light, uFade: o.fade ?? { value: 1 }, ...(o.gone && { uId: o.gone.uId, uGone: o.gone.uGone }) },
+    vertexShader: `flat varying float G; uniform float uId[16], uGone[16]; attribute float tag; attribute float mid; attribute vec2 uv1; uniform highp sampler2D uStuff; varying vec3 w, n; varying vec2 vT, vL; flat varying vec4 A, B, C; flat varying float D;
+      void main(){ int i = int(mid + .5)*4; A = texelFetch(uStuff, ivec2(i, 0), 0); B = texelFetch(uStuff, ivec2(i + 1, 0), 0); C = texelFetch(uStuff, ivec2(i + 2, 0), 0); D = texelFetch(uStuff, ivec2(i + 3, 0), 0).x; vec4 p = modelMatrix*vec4(position, 1.); w = p.xyz; n = normal; vT = uv; G = 0.;
+        #ifdef GONE
+        for (int j = 0; j < 16; j++) if (abs(uId[j] - tag) < 3e-6) G = uGone[j];
+        #endif
         #ifdef PLANAR
         vL = vec2((p.x + 88.)/176., (p.z + 62.)/144.);
         #else
         vL = uv1;
         #endif
         gl_Position = projectionMatrix*viewMatrix*p; }`,
-    fragmentShader: `varying vec3 w, n; varying vec2 vT, vL; flat varying vec4 A, B, C; flat varying float D; uniform sampler2D uLight, uNoise, uSigns, uFilm; uniform highp sampler2DArray uGrain; uniform samplerCube uEnv; uniform float uFade; ${OUTDOOR} ${SHADE} ${ROOM}
+    fragmentShader: `flat varying float G; varying vec3 w, n; varying vec2 vT, vL; flat varying vec4 A, B, C; flat varying float D; uniform sampler2D uLight, uNoise, uSigns, uFilm; uniform highp sampler2DArray uGrain; uniform samplerCube uEnv; uniform float uFade; ${OUTDOOR} ${SHADE} ${ROOM}
       float line(float x, float w_, float p){ float d = abs(fract(x + .5) - .5); return 1. - smoothstep(w_, w_ + p, d); } // p: how much of a period one pixel covers
       void main(){
+        #ifdef GONE
+        if (G > .004 && hash(floor(gl_FragCoord.xy)) < G*1.02) discard;
+        #endif
         #ifdef FADE
         if (hash(floor(gl_FragCoord.xy)) > uFade) discard;
         #endif
@@ -105,8 +111,8 @@ export function built(o: { light: { value: THREE.Texture | null }; fade?: { valu
         #endif
         vec3 T = abs(N.y) > .7 ? vec3(1.,0.,0.) : normalize(cross(vec3(0.,1.,0.), N)), U = cross(N, T);
         float along = dot(w, T); vec4 n1 = texture2D(uNoise, abs(N.y) > .7 ? w.xz*.043 : vec2(along*.05, w.y*.05)), n2 = texture2D(uNoise, abs(N.y) > .7 ? w.xz*.31 : vec2(along*.33, w.y*.021 + n1.r*.05));
-        vec4 g = vec4(.5,.5,.7071,.5); if (A.w > -.5) { g = texture(uGrain, vec3(vT*B.x, A.w)); a *= 2.*g.b*g.b; rough = clamp(rough + (g.a - .5)*.5, .05, 1.); vec2 d = (g.rg*2. - 1.)*B.w; N = normalize(N + T*d.x + U*d.y); }
-        if (glowing(C.y)) { a = vec3(0.); glow = A.rgb*C.y*(C.w > .5 ? uLamp : 1.); }
+        vec4 g = vec4(.5,.5,.7071,.5); if (A.w > -.5) { g = texture(uGrain, vec3(vT*B.x, A.w)); a *= mix(1., 2.*g.b*g.b, .72); rough = clamp(rough + (g.a - .5)*.5, .05, 1.); vec2 d = (g.rg*2. - 1.)*B.w; N = normalize(N + T*d.x + U*d.y); }
+        if (glowing(C.y)) { a = C.w > .5 ? A.rgb*.7*(1. - uLamp) : vec3(0.); glow = A.rgb*C.y*(C.w > .5 ? uLamp : 1.); }
         else if (kind == 1) { // metal panels: joints, each panel a shade of its own; b < 0 gives broad stripes, light and dark
           vec2 cell = vec2(vT.x/C.w, vT.y/abs(D)), id = floor(cell), pp = vec2(px.x/C.w, px.y/abs(D)); float j = max(line(cell.x, .006, pp.x), line(cell.y, .010, pp.y)); float h_ = hash(id);
           if (C.w < 1.3 || D < 0.) { float s = step(.5, fract(id.y*.5)); float b_ = mix(s, .5, smoothstep(.35, .9, pp.y)); a *= mix(1.12, .66, b_); a = mix(a, a*vec3(.92,.98,1.10), b_); } a *= .95 + .09*h_; a *= 1. - .55*j*clamp(1.2 - pp.y*1.5, .3, 1.); N = normalize(N + (T*(h_ - .5) + U*(fract(h_*7.) - .5))*.022); }
@@ -142,11 +148,11 @@ export function built(o: { light: { value: THREE.Texture | null }; fade?: { valu
 /** A look into a room through a window: back wall, side walls, floor, ceiling with its lamps, a curtain, somebody or some furniture. */
 export const ROOM = /* glsl */ `
   vec3 room(vec2 cell, vec3 r, float seed, vec3 day, out float on){ vec2 id = floor(cell), p = fract(cell); bool force = seed > 50.; float h1 = hash(id + seed), h2 = hash(id*1.7 + seed + 5.), h3 = hash(id*2.3 + seed + 11.); on = force ? 1. : step(1. - uLit, h1);
-    vec3 q = (step(0., r) - vec3(p, 0.))/(abs(r.z) < 1e-3 ? vec3(r.xy, 1e-3) : r); vec3 d = vec3(r.xy, r.z*.72); vec3 t = vec3((d.x > 0. ? 1. - p.x : -p.x)/(abs(d.x) < 1e-4 ? 1e-4 : d.x), (d.y > 0. ? 1. - p.y : -p.y)/(abs(d.y) < 1e-4 ? 1e-4 : d.y), 1./d.z); float m = min(t.x, min(t.y, t.z)); vec3 h = vec3(p, 0.) + d*m; // where the eye lands
+    vec3 d = vec3(r.xy, r.z*.72); vec3 t = vec3((d.x > 0. ? 1. - p.x : p.x)/max(abs(d.x), 1e-4), (d.y > 0. ? 1. - p.y : p.y)/max(abs(d.y), 1e-4), 1./d.z); float m = min(t.x, min(t.y, t.z)); vec3 h = vec3(p, 0.) + d*m; // where the eye lands
     vec3 wall = mix(vec3(.62,.56,.47), h2 < .3 ? vec3(.42,.52,.56) : h2 < .5 ? vec3(.60,.44,.32) : vec3(.66,.64,.58), .8), c = wall; float lamp = 0.;
     if (m == t.y) { if (d.y > 0.) { c = vec3(.72); vec2 l = abs(vec2(fract(h.x*2.) - .5, h.z - .45)); lamp = step(l.x, .30)*step(l.y, .10); } else c = vec3(.20,.15,.11); }
-    else { float x = m == t.z ? h.x : h.z; float un = step(h.y, .18 + .34*hash(vec2(floor(x*5.), h1*91.)))*step(.25, h3); c = mix(c, vec3(.10,.075,.06) + .12*vec3(hash(vec2(floor(x*5.), h2)), h3, h2)*.8, un); if (h3 > .55) { vec2 b = abs(vec2(x - .5, h.y - .62)); c = mix(c, vec3(.12,.10,.10) + .3*vec3(h1, h2, h3), step(b.x, .16)*step(b.y, .11)); } }
-    vec3 tint = h2 < .62 ? vec3(1.,.72,.42) : h2 < .86 ? vec3(1.,.90,.74) : vec3(.78,.92,1.); float fall = 1.15 - .5*h.z; vec3 e = c*tint*(.55 + .75*h.y)*fall*(.75 + .5*h3)*on + tint*lamp*3.2*on; e += c*day*(.34*(1. - h.z*.8))*(1. - on*.4);
+    else { float x = m == t.z ? h.x : h.z; float un = step(h.y, .18 + .34*hash(vec2(floor(x*5.), h1*91.)))*step(.25, h3); c = mix(c, vec3(.10,.075,.06) + .12*vec3(hash(vec2(floor(x*5.), h2)), h3, h2)*.8, un); if (h3 > .55) { vec2 b = abs(vec2(x - .5, h.y - .62)); c = mix(c, vec3(.12,.10,.08) + .3*mix(vec3(h1), vec3(h1, h2, h3), .4)*vec3(1.,.9,.75), step(b.x, .16)*step(b.y, .11)); } }
+    vec3 tint = h2 < .62 ? vec3(1.,.72,.42) : h2 < .86 ? vec3(1.,.90,.74) : vec3(.84,.94,1.); float fall = 1.15 - .5*h.z; vec3 e = c*tint*(.40 + .60*h.y)*fall*(.45 + .7*h3)*on + tint*lamp*3.2*on; e += c*day*(.34*(1. - h.z*.8))*(1. - on*.4);
     float cw = h3 < .5 ? .10 + .34*h2 : 0., cl = min(p.x + d.x*.05/d.z, 1. - p.x - d.x*.05/d.z); if (cl < cw) { float f = .72 + .28*sin((p.x + d.x*.05/d.z)*90.); vec3 k = mix(vec3(.70,.64,.54), vec3(.50,.34,.28), step(.6, h1)); e = k*f*(day*.55 + tint*.34*on); }
     if (h2 > .80 && p.y > 1. - .75*fract(h1*7.)) e = vec3(.62,.60,.55)*(.86 + .14*sin(p.y*150.*step(fwidth(p.y)*150., 2.)))*(day*.6 + tint*.42*on); return e; }`;
 /** Clear glazing over a real interior: mirrors the street, more at a glance, with its thin frames drawn in. */
