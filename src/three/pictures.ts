@@ -12,6 +12,7 @@ export class Pictures {
     const k = { blob: await file, flip, fit }, t = new THREE.Texture(); this.fill(t, await this.open(k)); t.flipY = false; this.kept.set(t, k);
     t.onUpdate = () => { this.full.get(t)?.close(); this.full.delete(t); }; t.addEventListener('dispose', () => { t.onUpdate?.(t); this.kept.delete(t); }); return t;
   }
+  /** Off the graphics chip until it is asked for again; the packed file stays. */ rest(t: THREE.Texture) { const k = this.kept.get(t); t.dispose(); if (k) this.kept.set(t, k); }
   /** Unpacked, but not on the graphics chip yet. */ waiting(t: THREE.Texture) { return this.full.has(t); }
   /** After the graphics chip has forgotten everything. */
   async again() { await Promise.all([...this.kept].map(async ([t, k]) => { if (!this.full.has(t)) this.fill(t, await this.open(k)); })); }

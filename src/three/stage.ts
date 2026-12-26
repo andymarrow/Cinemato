@@ -8,13 +8,14 @@ import { Pictures } from './pictures';
 import { Projector } from './film';
 import { HallModel, FAR, NEAR } from './hall';
 import { screen, sides, town, glass, type Place, type TownMap } from './town';
+import { GRAIN, Mirror, OUTDOOR, built, faceTo, gather, mix2, setHour, stack, world } from './outdoors';
+import { signs } from './street';
 import { City } from './city';
 import { Loop, Pace } from '../lib/loop';
 import { Quality } from '../lib/quality';
 import { store } from '../lib/store';
 import { again, Missing } from '../lib/again';
 import { bestSide, stand, type P3 } from '../lib/above';
-import { setHour } from './outdoors';
 import { CINEMAS, LOBBY_Z, EYE, aisleTo, cinemaOf, dims, type Cinema, type CinemaId, type Hall, type HallId, type Seat } from '../lib/layout';
 
 /** New models and pictures get a new address, so that nobody sees new code with old ones. */ const V = `?v=${__ASSETS__}`;
@@ -41,7 +42,7 @@ export class Stage {
   window: { from: Rect; to: Rect; t: number; dur: number; show: boolean } = { from: { x: 0, y: 0, w: 0, h: 0 }, to: { x: 0, y: 0, w: 0, h: 0 }, t: 1, dur: 0.6, show: false };
   onFrame?: (dt: number) => void; /** The phone cannot keep up: time to simplify the glass. */ onSlow?: (lite: boolean) => void; /** Middle of the seat view that no panel covers, in pixels from its centre. */ clear = { x: 0, y: 0 }; private shift = { x: 0, y: 0 }; reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  private lid = new THREE.Group(); private fade = { value: 1 }; private glassMat = glass(null); private rings4: Record<string, THREE.IUniform> = {}; private kit: Kit = { tex: {}, env: { value: null }, soft: { value: null } }; private lidT = 0; private lidTo = 0;
+  private lid = new THREE.Group(); private fade = { value: 1 }; private glassMat = glass({ fade: { value: 1 }, lv: 14 }); private mirror?: Mirror; private noon = { value: null as THREE.Texture | null }; private rings4: Record<string, THREE.IUniform> = {}; private kit: Kit = { tex: {}, env: { value: null }, soft: { value: null } }; private lidT = 0; private lidTo = 0;
   private outside = new THREE.Group(); private town!: ReturnType<typeof town>; private rings: THREE.Mesh[] = []; private words: THREE.Mesh[] = []; private signT = -10;
   private from: Pose = { p: v3(20, 26, 96), t: v3(-20, 88, 0), fov: 44 }; private pose: Pose = { p: this.from.p.clone(), t: this.from.t.clone(), fov: 44 }; private goal: () => Pose = () => this.pose; private k = 1; private dur = 1; private arc = 0; private done?: () => void;
   private off = { x: 0, y: 0, tx: 0, ty: 0 }; private centre = { x: 0, y: 0 };
@@ -91,9 +92,10 @@ export class Stage {
   }
   private async common() {
     const SCANS = ['pavers', 'asphalt', 'tiles', 'plaster', 'carpet', 'velvet', 'wood', 'concrete']; let n = 0, total = 0; const T = <X>(p: Promise<X>) => { total++; return p.then((x) => { this.part = ++n / total; return x; }); };
-    const { tex, model } = this; const one = (l: Meshes) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]));
+    const { tex, model } = this, grain = Promise.all(GRAIN.map(async (x) => { const [n, g] = await Promise.all([T(tex('o-' + x + 'n', { data: true })), T(tex('o-' + x + 'g', { data: true }))]); return { n, g }; })); const one = (l: Meshes) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry]));
     const [props, cars, trees, people, carsFar, peopleFar, scans, faces, carTex, leaf] = await Promise.all([...(['props', 'vehicles', 'trees', 'people', 'vehicles_far', 'people_far'].map((x) => T(model(x)))) as [Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>],
       Promise.all(SCANS.map(async (x) => { const [a, b] = await Promise.all([T(tex('t-' + x, { tile: true })), T(tex('n-' + x, { tile: true, data: true }))]); return [x, a, b] as const; })), Promise.all([0, 1, 2, 3, 4, 5].map((i) => T(tex('person-' + i)))), Promise.all([T(tex('vehicles')), T(tex('vehicles_m', { data: true })), T(tex('vehicles_e'))]), T(tex('foliage'))] as const);
+    this.grains = await grain; this.scans(); world.uSigns.value = signs(this.small);
     const kit = this.kit; for (const [x, a, b] of scans) { kit.tex['t-' + x] = a; kit.tex['n-' + x] = b; }
     this.softLight();
     this.shared = { cars: one(cars), carsFar: one(carsFar), people: one(people), peopleFar: one(peopleFar), trees: one(trees), carTex, leaf, faces, props: { ...one(props), ...one(people) } };
@@ -102,9 +104,9 @@ export class Stage {
   private far = new Map<CinemaId, number>(); private hear = new Map<CinemaId, (f: number) => void>();
   /** Fetches a cinema ahead of time. */
   fetch(id: CinemaId, progress?: (f: number) => void): Promise<Files> {
-    if (progress) { this.hear.set(id, progress); progress(this.far.get(id) ?? 0); } const had = this.coming.get(id); if (had) return had; this.far.set(id, 0); const c = cinemaOf(id), d = id + '/', { tex, model, file } = this; let n = 0; const had0 = this.part, tell = () => { const k = (n / total + (had0 < 1 ? this.part : 1)) / 2; this.far.set(id, k); this.hear.get(id)?.(k); }, names = ['mall', 'site', 'lid', 'lobby', 'town', ...(id === 'century' ? ['tower', 'lid_sign'] : [])], total = names.length + 4 + c.halls.length * 3; const t = <X>(p: Promise<X>) => p.then((x) => { n++; tell(); return x; });
+    if (progress) { this.hear.set(id, progress); progress(this.far.get(id) ?? 0); } const had = this.coming.get(id); if (had) return had; this.far.set(id, 0); const c = cinemaOf(id), d = id + '/', { tex, model, file } = this; let n = 0; const had0 = this.part, two = ['mall', 'site', 'lid', ...(id === 'century' ? ['tower'] : [])], tell = () => { const k = (n / total + (had0 < 1 ? this.part : 1)) / 2; this.far.set(id, k); this.hear.get(id)?.(k); }, names = ['lobby', 'town', ...two.flatMap((x) => [x + '_s', x + '_l'])], total = names.length + 4 + c.halls.length * 3; const t = <X>(p: Promise<X>) => p.then((x) => { n++; tell(); return x; });
     const beat = setInterval(tell, 250), common = this.rest().finally(() => clearInterval(beat));
-    const job = Promise.all([t(model(d + 'mall')), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town' })))), t(file(d + 'town.bin', (r) => r.arrayBuffer())), t(file(d + 'town.json', (r) => r.json())), t(file(d + 'place.json', (r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true }))]); return { h, geo, house, film }; })), common])
+    const job = Promise.all([t(model(d + 'mall')), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town', data: /_[sl]$/.test(x) })))), t(file(d + 'town.bin', (r) => r.arrayBuffer())), t(file(d + 'town.json', (r) => r.json())), t(file(d + 'place.json', (r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true }))]); return { h, geo, house, film }; })), common])
       .then(([mall, T, bin, map, place, H]) => ({ c, mall, T: Object.fromEntries(names.map((x, i) => [x, T[i]])), bin: new Int16Array(bin), map, place, H }));
     this.coming.set(id, job); job.catch(() => this.coming.delete(id)).finally(() => this.hear.delete(id)); for (const k of this.coming.keys()) if (this.coming.size > 2 && k !== id && k !== this.built?.c.id) { this.coming.get(k)!.then((f) => this.toss(f)).catch(() => {}); this.coming.delete(k); } return job;
   }
@@ -121,36 +123,36 @@ export class Stage {
   private sheets(f: Files) { return [...Object.values(f.T), ...f.H.flatMap((x) => [x.house, x.film])]; }
   private leave() {
     const old = this.built; if (!old) return; this.clearRoute(); this.window.show = false; this.halls.forEach((h) => { this.scene.remove(h.group); h.dispose(); }); this.halls.clear(); this.hall = undefined;
-    this.town.dispose(); this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearSurfaces(); this.toss(old); this.street0?.dispose(); this.street0 = undefined; this.coming.delete(old.c.id); this.built = undefined;
+    this.town.dispose(); this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearSurfaces(); this.toss(old); this.street0?.dispose(); this.street0 = undefined; this.mirror?.dispose(); this.mirror = undefined; this.mixed.forEach((x) => x.t?.dispose()); this.mixed = []; this.coming.delete(old.c.id); this.built = undefined;
     this.outside = new THREE.Group(); this.lid = new THREE.Group(); this.lobby = new THREE.Group(); this.rings = []; this.words = []; this.signT = -10; this.lidT = this.lidTo = 0; this.fade.value = 1; light.uSign.value = 0;
   }
   private build({ c, mall, T, bin, map, place, H }: Files) {
-    const kit = this.kit, s = this.shared; this.cinema = c; kit.env.value = kit.soft.value; const century = c.id === 'century'; this.stand = map.stand; this.glassMat = glass(null, c.lv);
+    const kit = this.kit, s = this.shared; this.cinema = c; kit.env.value = kit.soft.value; const century = c.id === 'century'; this.stand = map.stand; this.glassMat = glass({ fade: this.fade, lv: c.lv });
+    { const [q, w] = c.front, x = (q[0] - w[0]) * Math.cos((q[1] * Math.PI) / 180), y = q[1] - w[1]; faceTo(Math.atan2(y, -x)); } const site = this.noon, sheet = (x: string) => { const to = { value: null as THREE.Texture | null }; this.mixed.push({ s: T[x + '_s'], l: T[x + '_l'], size: x === 'tower' ? 512 : this.modest ? 1024 : 2048, to }); return to; };
     this.gone = screen(bin, c.half, c.back, c.top);
     const flank = c.sides; this.outside.add(sides(flank, 0, c.lv, c.render)); this.lid.add(sides(flank, c.lv, 99, c.render, this.fade));
-    this.town = town(kit, { gone: this.gone, map, place, half: c.half, back: c.back, lv: c.lv, bin, ground: T.town, cars: s.cars, carsFar: s.carsFar, peopleFar: s.peopleFar, carTex: s.carTex, trees: { ...s.trees, ...s.props }, leaf: s.leaf, people: s.people, faces: s.faces }, this.reduced); this.outside.add(this.town.group);
+    this.town = town({ id: c.id, site, gone: this.gone, map, place, half: c.half, back: c.back, lv: c.lv, bin, ground: T.town, cars: s.cars, carsFar: s.carsFar, peopleFar: s.peopleFar, carTex: s.carTex, trees: { ...s.trees, ...s.props }, leaf: s.leaf, people: s.people, faces: s.faces }, this.reduced); this.outside.add(this.town.group); this.mixed.push({ s: T.site_s, l: T.site_l, size: this.small ? 1024 : 2048, to: site, ground: this.town.laid });
     const boxes = c.halls.map((h) => { const d = dims(h); return new THREE.Vector4(h.x, LOBBY_Z - h.set - d.length / 2, d.width / 2, d.length / 2); }); this.rings4 = { uBox: { value: boxes }, uLit: { value: boxes.map(() => 0) }, uPace: { value: this.reduced ? 0 : 1 }, uFilm: light.uFilm }; const solid = { value: 1 };
-    const lamp = (col: string, fade: THREE.IUniform) => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(col) }, on: { value: 0 }, uFade: fade }, vertexShader: 'varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform vec3 c; uniform float on, uFade; varying vec3 n; ${TONE} void main(){ if (hash(floor(gl_FragCoord.xy)) > uFade) discard; float f = .5 + .5*smoothstep(.2, .95, n.z); gl_FragColor = vec4(tone(mix(vec3(.42,.42,.48)*f, c*f*1.9 + .10*f, on)), 1.); }` });
+    const lamp = (col: string, fade: THREE.IUniform) => new THREE.ShaderMaterial({ uniforms: { ...world, c: { value: new THREE.Color(col) }, on: { value: 0 }, uFade: fade }, vertexShader: 'varying vec3 n, w; void main(){ n = normal; w = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(w,1.); }', fragmentShader: `uniform vec3 c; uniform float on, uFade; varying vec3 n, w; ${OUTDOOR} void main(){ if (hash(floor(gl_FragCoord.xy)) > uFade) discard; vec3 N = normalize(n); vec3 o = (c*.55 + .10)*(skylight(N)*(.45 + .55*max(N.z, 0.)) + uSunC*max(dot(N, uSun), 0.)*.8) + c*on*mix(.6, 2.1, uLamp)*(.35 + .65*smoothstep(.2, .95, N.z)); gl_FragColor = vec4(film(mist(o, w)), 1.); }` });
     const above = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); const b = g.boundingBox!; return (b.min.y + b.max.y) / 2 > c.lv; };
     const ramp = ['#7a2f86', '#74338f', '#6c3a98', '#6443a2', '#5b4fae', '#525cba', '#486ac5', '#3f78cf', '#3686d6', '#3093da', '#309fdb', '#38a9da', '#45b2d8']; const letters: Record<string, THREE.Mesh> = {};
-    const how: Record<string, Opt> = { mall: { light: T.mall, span: 8, gain: 1.15 }, site: { light: T.site, span: 8, gain: 1.15, fog: true }, lid: { light: T.lid, span: 8, gain: 1.15, ...(century && { sign: T.lid_sign }), fade: this.fade }, lobby: { light: T.lobby, span: 8, gain: 0.62, rings: { uniforms: this.rings4, n: boxes.length } } }; if (century) how.tower = { light: T.tower, span: 8, gain: 1.1 };
+    const parts: Record<string, { g: THREE.BufferGeometry; name: string }[]> = { mall: [], lid: [], tower: [] }, casts: { o: THREE.Object3D }[] = []; const how: Record<string, Opt> = { lobby: { light: T.lobby, span: 8, gain: 0.62, rings: { uniforms: this.rings4, n: boxes.length } } };
     for (const m of mall) {
       const of = m.userData.of as string, name = ((m.material as THREE.Material).name || '').replace('x:', '');
-      if (of === 'glass') { const o = new THREE.Mesh(m.geometry, this.glassMat); o.renderOrder = 5; this.outside.add(o); continue; }
+      if (of === 'site') continue; if (parts[of]) { parts[of].push({ g: m.geometry, name }); continue; }
+      if (of === 'glass') { m.geometry.setAttribute('mid', new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count).fill(name === 'glassg' || name === 'glassr' ? 1 : name === 'glassp' ? 2 : 0), 1)); const o = new THREE.Mesh(m.geometry, this.glassMat); o.renderOrder = 5; this.outside.add(o); continue; }
       if (of === 'led' || of === 'led_low' || of === 'board') { const up = of === 'led' || (of === 'board' && above(m.geometry)); (up ? this.lid : this.outside).add(new THREE.Mesh(m.geometry, of === 'board' ? this.board(m.geometry, up ? this.fade : solid) : this.lines(up ? this.fade : solid))); continue; }
       if (how[of]) { const o = new THREE.Mesh(m.geometry, surface(kit, name, how[of], of)); (of === 'lid' ? this.lid : of === 'lobby' ? this.lobby : this.outside).add(o); continue; }
       const up = above(m.geometry); letters[of] = new THREE.Mesh(m.geometry, lamp(of.startsWith('ring') ? ramp[+of.slice(4)] : place.signs[+of.slice(4)] ?? '#ffffff', up ? this.fade : solid)); (up ? this.lid : this.outside).add(letters[of]);
     }
+    for (const x of ['mall', 'lid', 'tower']) if (parts[x].length) { const o = new THREE.Mesh(gather(parts[x]), built({ light: sheet(x), fade: x === 'lid' ? this.fade : undefined })); (x === 'lid' ? this.lid : this.outside).add(o); casts.push({ o }); }
     if (century) {
       const cap = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4a4852' })); cap.position.set(0, 13.98, 1.2); this.outside.add(cap); // closes the front box when the roof is off
-      const room = new THREE.BoxGeometry(25.76, 13.24, 13.7, 1, 1, 1), rp = room.attributes.position, rn = room.attributes.normal, rc: number[] = []; // walls of the entrance hall, warm and brighter near the floor
-      for (let i = 0; i < rp.count; i++) new THREE.Color(rp.getY(i) < 0 ? '#f6dcb4' : '#e2b37c').multiplyScalar(Math.abs(rn.getX(i)) > 0.5 ? 0.86 : 1).toArray(rc, i * 3); room.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
-      const walls = new THREE.Mesh(room, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })); walls.position.set(0, 6.62, -7.02); this.outside.add(walls);
     }
     for (let i = 0; letters['ring' + String(i).padStart(2, '0')]; i++) this.rings.push(letters['ring' + String(i).padStart(2, '0')]); for (let i = 0; letters['word' + i]; i++) this.words.push(letters['word' + i]);
     // reflections: the open street with the building standing in it
-    this.outside.add(this.lobby, this.lid);
-    this.outside.traverse((o) => o.layers.set(OUT)); this.scene.add(this.outside);
+    this.outside.add(this.lobby, this.lid); this.lobby.visible = false;
+    this.outside.traverse((o) => o.layers.set(OUT)); this.scene.add(this.outside); this.mirror = new Mirror(this.renderer, this.cube, v3(0, 5, 9), OUT); this.mirror.casters = [...casts, ...this.town.casters, ...this.lid.children.concat(this.outside.children).filter((o) => (o as THREE.Mesh).geometry?.attributes.inf).map((o) => ({ o }))]; this.mix();
     for (const x of H) { const m = new HallModel(x.h, x.geo, { house: x.house, film: x.film }, s.props, kit, s.faces); this.halls.set(x.h.id, m); this.scene.add(m.group); m.group.visible = false; const chairs = new THREE.Box3().setFromPoints(m.seats.map((q) => v3(q.x, q.y + 0.7, q.z))).expandByScalar(0.8).translate(m.group.position); this.town.sight.zone(chairs, (v) => m.crowd(v)); }
   }
   /** Gets everything ready behind the curtain: shaders first, so that nothing waits for them, then the reflections. */
@@ -160,17 +162,20 @@ export class Stage {
   private moving = false; private soft?: THREE.WebGLRenderTarget;
   /** Even light from a plain room, for whatever stands indoors. */
   private softLight() { const pm = new THREE.PMREMGenerator(this.renderer), old = this.soft, had = this.kit.soft.value; this.soft = pm.fromScene(new RoomEnvironment(), 0.04); this.kit.soft.value = this.soft.texture; pm.dispose(); this.scene.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap === had) m.envMap = this.soft!.texture; }); old?.dispose(); }
+  /** Daylight and lamplight of each part, mixed on the graphics chip. */ private mixed: { s: THREE.Texture; l: THREE.Texture; size: number; to: { value: THREE.Texture | null }; ground?: { posts: number[][]; feet: number[][] }; t?: THREE.WebGLRenderTarget }[] = [];
+  private mix() { for (const x of this.mixed) { x.t?.dispose(); x.t = mix2(this.renderer, x.s, x.l, x.size, x.ground); x.to.value = x.t.texture; if (x.ground) world.uSite.value = x.t.texture; this.pictures.rest(x.s); this.pictures.rest(x.l); } }
+  private grains: { n: THREE.Texture; g: THREE.Texture }[] = []; private grain0?: THREE.WebGLRenderTarget;
+  /** The scans of walls and paving in one stack. */ private scans() { this.grain0?.dispose(); this.grain0 = stack(this.renderer, this.grains, this.small ? 512 : 1024) as unknown as THREE.WebGLRenderTarget; for (const { n, g } of this.grains) { this.pictures.rest(n); this.pictures.rest(g); } }
   /** Reflections: the open street with the building standing in it, whole and closed. */
   private bakeStreet() {
-    const set = new THREE.Scene(), lift = this.lid.position.y, faded = this.fade.value, seen = this.lid.visible, old = this.street0; this.town.sight.all(); this.lid.position.y = 0; this.fade.value = 1; this.lid.visible = true; const glass = this.glassMat.uniforms.uFade.value; this.glassMat.uniforms.uFade.value = 1; const lobby = this.lobby.visible; this.lobby.visible = false; this.glassMat.visible = false; set.add(this.outside);
-    const eye = new THREE.CubeCamera(0.5, 2000, this.cube), pm = new THREE.PMREMGenerator(this.renderer); eye.layers.enableAll(); eye.position.set(0, 5, 9); this.renderer.autoClear = true; eye.update(this.renderer, set); this.glassMat.uniforms.uEnv.value = this.cube.texture;
-    this.street0 = pm.fromCubemap(this.cube.texture as THREE.CubeTexture); this.renderer.autoClear = false; pm.dispose(); this.glassMat.visible = true; const street = (this.kit.env.value = this.street0.texture); this.outside.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap) m.envMap = street; });
-    old?.dispose(); this.scene.add(this.outside); this.lobby.visible = lobby; this.lid.position.y = lift; this.fade.value = faded; this.lid.visible = seen; this.glassMat.uniforms.uFade.value = glass;
+    const lift = this.lid.position.y, faded = this.fade.value, seen = this.lid.visible, old = this.street0, lobby = this.lobby.visible, halls = [...this.halls.values()].map((h) => h.group.visible); this.town.sight.all(); this.lid.position.y = 0; this.fade.value = 1; this.lid.visible = true; this.lobby.visible = false; this.halls.forEach((h) => (h.group.visible = false));
+    this.mirror!.update(this.scene, [this.glassMat], true); const pm = new THREE.PMREMGenerator(this.renderer); this.street0 = pm.fromCubemap(this.cube.texture as THREE.CubeTexture); pm.dispose(); const street = (this.kit.env.value = this.street0.texture); this.lobby.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap) m.envMap = street; });
+    old?.dispose(); this.lobby.visible = lobby; this.lid.position.y = lift; this.fade.value = faded; this.lid.visible = seen; [...this.halls.values()].forEach((h, i) => (h.group.visible = halls[i]));
   }
   /** The phone took the graphics chip away, usually while the app was put aside. Files come back by themselves; what was baked here is baked again. */
   private lost() { this.moving = true; }
-  private async found() { try { await this.pictures.again(); this.softLight(); if (this.built) this.bakeStreet(); } catch (e) { console.error(e); } this.moving = false; this.quality.rest(performance.now() + 2000); if (!document.hidden) this.nudge(); }
-  private stand = 48;
+  private async found() { try { await this.pictures.again(); if (this.grains.length) this.scans(); this.softLight(); if (this.built) { this.mirror!.wake(); this.mix(); this.bakeStreet(); } } catch (e) { console.error(e); } this.moving = false; this.quality.rest(performance.now() + 2000); if (!document.hidden) this.nudge(); }
+  private stand = 48; private was = true;
   /** The big screen on a front plays the film you are looking at. */
   private board(g: THREE.BufferGeometry, fade: THREE.IUniform) {
     g.computeBoundingBox(); const b = g.boundingBox!; const w = b.max.x - b.min.x, h = b.max.y - b.min.y, k = (w / h) / 2.39;
@@ -178,7 +183,7 @@ export class Stage {
   }
   /** Lines of light that drift from gold through blue to pink, as they do on the real tower. */
   private lines(fade: THREE.IUniform) {
-    return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: light.uTime, uFade: fade, uPace: { value: this.reduced ? 0 : 1 } }, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float uTime, uFade, uPace; varying vec3 p; ${TONE} void main(){ if (hash(floor(gl_FragCoord.xy)) > uFade) discard; float t = uTime*.05*uPace, k = fract(p.y*.013 + p.x*.012 + t)*3.; vec3 a = vec3(1.,.62,.12), b = vec3(.16,.42,1.), c = vec3(1.,.16,.46); vec3 col = k < 1. ? mix(a, b, smoothstep(.3, .9, k)) : k < 2. ? mix(b, c, smoothstep(1.3, 1.9, k)) : mix(c, a, smoothstep(2.3, 2.9, k)); float run = .72 + .5*pow(.5 + .5*sin(p.y*.22 - uTime*1.5*uPace + p.x*1.7), 3.); gl_FragColor = vec4(tone(col*run*1.5), 1.); }` });
+    return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uLamp: world.uLamp, uTime: light.uTime, uFade: fade, uPace: { value: this.reduced ? 0 : 1 } }, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float uTime, uFade, uPace; varying vec3 p; ${TONE} uniform float uLamp; void main(){ if (hash(floor(gl_FragCoord.xy)) > uFade) discard; float t = uTime*.05*uPace, k = fract(p.y*.013 + p.x*.012 + t)*3.; vec3 a = vec3(1.,.62,.12), b = vec3(.16,.42,1.), c = vec3(1.,.16,.46); vec3 col = k < 1. ? mix(a, b, smoothstep(.3, .9, k)) : k < 2. ? mix(b, c, smoothstep(1.3, 1.9, k)) : mix(c, a, smoothstep(2.3, 2.9, k)); float run = .72 + .5*pow(.5 + .5*sin(p.y*.22 - uTime*1.5*uPace + p.x*1.7), 3.); gl_FragColor = vec4(tone(mix(vec3(.30,.31,.33) + col*.12, col*run*2.5, .15 + .85*uLamp)), 1.); }` });
   }
   private lobby = new THREE.Group();
   private frameCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private frameScene = new THREE.Scene();
@@ -375,7 +380,7 @@ export class Stage {
   /** The open hall at this point of the display. */
   hallAt(x: number, y: number): Hall | undefined { const r = this.ray(x, y); let best: Hall | undefined, bd = Infinity; const p = v3(); for (const h of this.cinema.halls) { const d = dims(h), o = d.origin; if (r.intersectBox(new THREE.Box3(v3(o[0] - d.width / 2, o[1], o[2]), v3(o[0] + d.width / 2, h.lv + 0.4, o[2] + d.length)), p)) { const q = p.distanceTo(r.origin); if (q < bd) { bd = q; best = h; } } } return best; }
   /** The hour in Addis, for everything under the open sky. */
-  setHour(h: number) { setHour(h); (this.city as { setHour?: (h: number) => void } | undefined)?.setHour?.(h); (this.town as { setHour?: (h: number) => void } | undefined)?.setHour?.(h); }
+  setHour = setHour;
 
   // ---- turning the building in your hand -----------------------------------
   private reach?: Reach; private orbit = { y: 0, p: 0, z: 1, ty: 0, tp: 0, tz: 1 }; private gone!: ReturnType<typeof screen>;
@@ -400,7 +405,7 @@ export class Stage {
   }
   tick(dt: number) {
     if (this.moving) return; // the last picture stays while rooms are being changed
-    light.uTime.value += dt; if (this.where === 'city') { this.camera(dt); if (this.city.high) this.city.facing = this.side + this.orbit.y; this.city.update(dt, this.chosen, this.renderer.getPixelRatio()); const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear(); r.render(this.city.scene, this.wide); this.onFrame?.(dt); return; }
+    light.uTime.value += dt; if (this.where === 'city') { this.camera(dt); if (this.city.high) this.city.facing = this.side + this.orbit.y; this.projector.update(this.renderer, dt); this.city.update(dt, this.chosen, this.renderer.getPixelRatio()); const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear(); r.render(this.city.scene, this.wide); this.onFrame?.(dt); return; }
     const full = this.window.show && this.window.t >= 1 && this.window.to.w >= this.W - 1 && this.window.to.h >= this.H - 1;
     this.projector.update(this.renderer, dt); this.halls.forEach((h) => h.group.visible && h.update(dt)); light.uTint.value.lerp(this.hueTo, 1 - Math.exp(-dt * 3.2)); this.cinema.halls.forEach((h, i) => (this.rings4.uLit.value[i] = this.halls.get(h.id)!.on)); if (!full) { this.town.update(dt, this.wide.position); this.gone.update(this.wide.position, Math.abs(this.orbit.y) > 0.06 || this.orbit.z < 0.95, dt); }
     // the lid
@@ -409,7 +414,8 @@ export class Stage {
     // the sign wakes up one segment at a time
     if (this.signT > -5) { this.signT += dt; let s = 0; this.rings.forEach((r, i) => { const t = this.signT - i * 0.085; const on = t < 0 ? 0 : t < 0.1 ? 0.35 + 0.65 * Math.sin(t * 60) ** 2 : 1; (r.material as THREE.ShaderMaterial).uniforms.on.value = on; s += on * 0.045; }); this.words.forEach((w, i) => { const t = this.signT - 1.35 - i * 0.22; const on = t < 0 ? 0 : t < 0.16 ? 0.2 + 0.8 * +(Math.sin(t * 70) > 0) : 1; (w.material as THREE.ShaderMaterial).uniforms.on.value = on; s += on * 0.21; }); light.uSign.value = s; }
     if (this.route) { this.routeT += dt; const u = this.route.userData, k = this.walk(); u.m.uniforms.k.value = k; u.dot.position.copy(u.path.getPointAt(k)); }
-    this.camera(dt); const w = this.wide; if (!full) this.town.sight.look(w, this.plain);
+    this.camera(dt); const w = this.wide; if (!full) { if (this.mirror?.due) this.town.sight.all(); if (this.lid.visible !== this.was) { this.was = this.lid.visible; this.mirror?.moved(); } this.mirror?.update(this.scene, [this.glassMat]); }
+    if (!full) this.town.sight.look(w, this.plain);
     const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); r.setClearColor(0x07060a, 1); r.clear();
     // the seat's own view
     if (this.window.show) {

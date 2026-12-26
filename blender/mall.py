@@ -7,8 +7,8 @@ TOWN = json.load(open(os.path.join(OUT, 'town.json')))
 LV = 14.0; BX, BZ = 38.75, -43.; CUT = 17.4       # cinema floor; half width, back; walls left standing when the lid is off
 COL = dict(white='#e6e4de', slab='#d2cfc8', panel='#e9e7e2', louv='#26282e', louvb='#0d0e11', dark='#25262b', metal='#8b8f96', pave='#a39c92', road='#3a3a3d', line='#e8e6dc', kerb='#b5b1a9', soil='#4a3a2b', wood='#9a6a42',
   shopw='#f1ebe0', stone='#ddd7cc', counter='#c93a26', brass='#c49a4e', roof='#96938e', blue='#2a5f8f', glassb='#1c4468', ballast='#6e6a66', concrete='#a8a49c', rail='#9a9ca0', carpet='#5a2a34', fabric='#c8bfb0',
-  red='#d8321f', teal='#1f7a78', navy='#24365e', mustard='#d49a2c', cream='#ecdfc6', plum='#6b3b63', olive='#6b7448', black='#141418', skinw='#efeae2', paper='#f4f1ea')
-EMIT = dict(warm=('#ffd6a0', 22), warmsoft=('#ffcf98', 7), cool=('#eaf2ff', 14), lamp=('#ffe0b4', 60), redl=('#ff4a30', 3), screen=('#8fc4ff', 3), menu=('#ffe9c8', 5), tw=('#ffd49a', 2.2), tc=('#b8d6ff', 1.4), cove=('#ffc98a', 16), green=('#39d67a', 4))
+  red='#d8321f', teal='#1f7a78', navy='#24365e', mustard='#d49a2c', cream='#ecdfc6', plum='#6b3b63', olive='#6b7448', black='#141418', skinw='#efeae2', paper='#f4f1ea', acp='#d3d7db', acpd='#8f9cab', band='#b9c2cc', acpw='#e4e4e0', slats='#2a2624', win='#26323c', wing='#22393a', wind='#1c2024', winc='#4a4c4c', wint='#1c2c44', sign='#7a7a78', frame='#c9ccce', seam='#55585c')
+EMIT = dict(warm=('#ffd6a0', 22), warmsoft=('#ffcf98', 7), cool=('#eaf2ff', 14), lamp=('#ffe0b4', 60), redl=('#ff4a30', 3), screen=('#8fc4ff', 3), menu=('#ffe9c8', 5), tw=('#ffd49a', 2.2), tc=('#b8d6ff', 1.4), cove=('#ffc98a', 16), green=('#39d67a', 4), film=('#e8e4ff', 3))
 def mats(): return {**{k: mat(k, c, noise=.08 if k in ('white', 'pave', 'road', 'roof', 'concrete', 'ballast') else 0) for k, c in COL.items()}, **{k: mat(k, c, emit=e) for k, (c, e) in EMIT.items()}}
 M = None
 def pick(r, *a): return M[r.choice(a)]
@@ -68,20 +68,46 @@ def shop(m, x0, x1, y, h, dep, kind, r):
         shelves(m, x0 + .3, x1 - .3, y, -dep + .03, r, 5, 'book' if kind == 'books' else 'jar')
         for z_ in (-2.2, -4.2): m.box(x0 + .8, x1 - .8, y, y + .55, z_ - .35, z_ + .35, M['wood'], 'b'); [m.box(a, a + .22, y + .55, y + .55 + r.uniform(.05, .3), z_ - .25, z_ + .2, pick(r, 'red', 'cream', 'teal', 'mustard', 'navy', 'paper'), 'b') for a in np.arange(x0 + .9, x1 - 1.1, .32)]
 
+SIGNS = 48; _sg = [0]
+def fascia(m, x0, x1, y0, y1, z, cell=None, mm='sign'):
+    """A shop sign: a box whose face shows one cell of the sheet of invented names the app draws."""
+    if cell is None: _sg[0] += 1; cell = _sg[0] * 7 % SIGNS
+    m.box(x0, x1, y0, y1, z - .14, z - .01, M['seam'], 'k'); e = .002; m.poly([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], M[mm], [(cell + e, 0), (cell + 1 - e, 0), (cell + 1 - e, 1), (cell + e, 1)])
+_po = [0]
+def poster(m, x0, x1, y0, y1, z):
+    """A lit case; the app puts the film's own picture in it, cut differently in each."""
+    _po[0] += 1; k = _po[0]; e = .002; m.poly([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], M['film'], [(k + e, 0), (k + 1 - e, 0), (k + 1 - e, 1), (k + e, 1)])
+def pane(g, x0, x1, y0, y1, z, nx, ny, mm='glassg'):
+    """Clear glass with its frame drawn in: nx by ny panes."""
+    g.poly([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], mat(mm, '#223344'), [(0, 0), (nx, 0), (nx, ny), (0, ny)])
+def rooms(m, p, y0, y1, fh, mm, u0=0., w=3.4):
+    """Windows with rooms behind them, along a line p of (x, z): one unit of the pattern is one room."""
+    u = u0; f0 = 0
+    for (ax, az), (bx, bz) in zip(p, p[1:]):
+        l = math.hypot(bx - ax, bz - az) / w; m.poly([(ax, y0, az), (bx, y0, bz), (bx, y1, bz), (ax, y1, az)], M[mm], [(u, f0), (u + l, f0), (u + l, f0 + (y1 - y0) / fh), (u, f0 + (y1 - y0) / fh)]); u += l
+
 def wing(m, g, s, floors, lid=False):
-    """White bands, slats under them, columns and a fine glazing grid, as in the photographs."""
-    x0, x1 = sorted((s * 13.1, s * BX)); r = random.Random(17 + s + 5 * lid); bays = 6; bw = (x1 - x0) / bays; G = mat('glassm', '#223344')
+    """As photographed: floors of flush glazing between floors of recessed shops with their names above the glass, white metal panels round them."""
+    x0, x1 = sorted((s * 13.1, s * BX)); r = random.Random(17 + s + 5 * lid); bays = 6 if s < 0 else 5; bw = (x1 - x0) / bays
     for k, (a, b) in enumerate(floors):
-        m.box(x0, x1, a - .02, a + .42, -.6, .42, M['white']); m.box(x0, x1, b - .40, b, -.6, .42, M['white']); m.box(x0, x1, b - .44, b - .40, .10, .16, M['cove'], 't')
-        for i in range(6): m.box(x0, x1, a + .46 + i * .085, a + .50 + i * .085, -.02, .10, M['slab'], '') if k else None    # slatted apron
-        lo = a + (1.0 if k else .42); G_ = [(x0, lo, -.08), (x1, lo, -.08), (x1, b - .4, -.08), (x0, b - .4, -.08)]; g.poly(G_, G)
-        for i in range(bays * 3 + 1): x = x0 + (x1 - x0) * i / (bays * 3); big = i % 3 == 0; w = .24 if big else .032; m.box(x - w, x + w, a + .42, b - .4, -.5 if big else -.14, .30 if big else .02, M['white' if big else 'metal'], 'tb')
-        for f in (.0, .72): y = lo + (b - .4 - lo) * f; m.box(x0, x1, y - .03, y + .03, -.14, .02, M['metal'])
+        deep = (k % 2 == 1) != lid; z = -.85 if deep else -.06; top = b - .40
+        m.box(x0, x1, a - .02, a + .42, -.6 if not deep else -1.0, .34, M['acp']); m.box(x0, x1, b - .40, b - .0, -1.0, .34, M['acp']); m.box(x0, x1, b - .44, b - .40, z + .1, z + .16, M['cove'], 't')
+        for i in range(bays + 1): x = x0 + bw * i; w = .30 if deep else .24; m.box(max(x0, x - w), min(x1, x + w), a + .42, top, -1.0, .30, M['acp'], 'tb')
+        for i in range(bays):
+            c, d = x0 + bw * i + (.30 if deep else .24), x0 + bw * (i + 1) - (.30 if deep else .24)
+            if deep:
+                fascia(m, c, d, top - .78, top, -.12); pane(g, c, d, a + .42, top - .78, z, 4, 1); m.poly([(c, a + .43, .3), (d, a + .43, .3), (d, a + .43, z), (c, a + .43, z)], M['stone']); pane(g, c, d, a + .42, a + 1.36, .22, 3, 1, 'glassr'); m.box(c, d, a + 1.36, a + 1.41, .19, .25, M['metal'])
+            else:
+                pane(g, c, d, a + .42, top, z, 4, 3)
+                if r.random() < .5 and not lid: fascia(m, c + .5, d - .5, top - .74, top - .18, -.12)
         if not lid:
             kinds = [['fashion', 'fashion', 'tech'], ['cafe', 'books', 'fashion'], ['home', 'fashion', 'cafe']][k]; [shop(m, x0 + (x1 - x0) * i / 3, x0 + (x1 - x0) * (i + 1) / 3, a + .42, b - .4 - a - .42, 7.4, kinds[(i + (s > 0)) % 3], r) for i in range(3)]
         else:   # the cinema's own foyer behind the upper glass
-            m.poly([(x0, a + .42, -3.4), (x1, a + .42, -3.4), (x1, b - .4, -3.4), (x0, b - .4, -3.4)], M['cream']); m.poly([(x0, a + .43, -.4), (x1, a + .43, -.4), (x1, a + .43, -3.4), (x0, a + .43, -3.4)], M['stone']); m.poly([(x0, b - .41, -3.4), (x1, b - .41, -3.4), (x1, b - .41, -.4), (x0, b - .41, -.4)], M['shopw'])
-            for i in range(bays * 2): x = x0 + (i + .5) * (x1 - x0) / (bays * 2); m.poly([(x - .5, b - .43, -1.9), (x + .5, b - .43, -1.9), (x + .5, b - .43, -1.6), (x - .5, b - .43, -1.6)], M['warm']); m.box(x - .62, x + .62, a + 1.0, a + 2.8, -3.4, -3.34, M['black'], 'k') if i % 2 == 0 else None; m.box(x - .56, x + .56, a + 1.06, a + 2.74, -3.34, -3.33, M[['menu', 'screen', 'redl'][i // 2 % 3]], 'k') if i % 2 == 0 else None
+            m.poly([(x0, a + .42, -3.4), (x1, a + .42, -3.4), (x1, b - .4, -3.4), (x0, b - .4, -3.4)], M['cream']); m.poly([(x0, a + .425, -.4), (x1, a + .425, -.4), (x1, a + .425, -3.4), (x0, a + .425, -3.4)], M['stone']); m.poly([(x0, b - .41, -3.4), (x1, b - .41, -3.4), (x1, b - .41, -.4), (x0, b - .41, -.4)], M['shopw'])
+            for i in range(12): x = x0 + (i + .5) * (x1 - x0) / 12; m.poly([(x - .5, b - .43, -1.9), (x + .5, b - .43, -1.9), (x + .5, b - .43, -1.6), (x - .5, b - .43, -1.6)], M['warm']); m.box(x - .62, x + .62, a + 1.0, a + 2.8, -3.4, -3.34, M['black'], 'k') if i % 2 == 0 else None; poster(m, x - .56, x + .56, a + 1.06, a + 2.74, -3.33) if i % 2 == 0 else None
+def crest(x):
+    """The roof line of the front: low and level over the left wing, then one long rise to the right."""
+    t = min(1, max(0, (x + 3) / 31)); return 23.5 + .5 * math.sin(max(0, min(1, (x + 38.75) / 34)) * math.pi) + 11.2 * t * t * (3 - 2 * t)
 
 def escalator(m, x, y0, y1, z0, run, s=1):
     n = int((y1 - y0) / .21); dz = run / n
@@ -152,32 +178,41 @@ def street(m, BX=38.75, door=9.4, path=True):
     for a, b in zip(xs[:-1], xs[1:]): m.poly([(a, 0, 75), (b, 0, 75), (b, 0, at(far['z'], b) + far['w'] / 2), (a, 0, at(far['z'], a) + far['w'] / 2)], M['pave'])      # far pavement, where you are standing
     return pots
 
+def ground(m, W=88., Z0=-62., Z1=82.):
+    """The sheet of light on the ground. The street itself is built in the app and reads this sheet by place."""
+    m.poly([(-W, 0, Z1), (W, 0, Z1), (W, 0, Z0), (-W, 0, Z0)], mat('ground', '#6a6763'))
+def flatuv(o):
+    l = o.data.uv_layers.new(name='light'); o.data.uv_layers.active = l; l.active_render = True; l.data.foreach_set('uv', [0, 0, 1, 0, 1, 1, 0, 1])
+
 def build():
     global M; M = mats(); mall, lid, lobby, site, glass, tower = (Mesh() for _ in range(6)); G = mat('glassm', '#223344'); rng = random.Random(7)
     for s in (-1, 1):
         wing(mall, glass, s, [(0, 4.7), (4.7, 9.2), (9.2, 13.7)]); wing(lid, glass, s, [(13.9, 18.4), (18.4, 22.9)], True)
-        xs = s * BX; mall.box(min(xs, xs - s*.4), max(xs, xs - s*.4), 0, 14, BZ, .1, M['white'], 'tb'); lid.box(min(xs, xs - s*.4), max(xs, xs - s*.4), 14, 23.5, BZ, .1, M['white'], 'b')
-        for k in range(5): lid.box(min(xs, xs + s*.12), max(xs, xs + s*.12), 14.6 + k * 1.7, 14.7 + k * 1.7, BZ + 2, -2, M['slab'])
-    mall.box(-BX, BX, 0, 14, BZ - .4, BZ, M['white'], 'tb'); lid.box(-BX, BX, 14, 23.5, BZ - .4, BZ, M['white'], 'b'); lid.poly([(-BX, 22.9, .4), (BX, 22.9, .4), (BX, 22.9, BZ), (-BX, 22.9, BZ)], M['roof']); lid.box(-BX, BX, 22.9, 23.5, .1, .42, M['white'], 'b')
-    for i in range(11): a = -34 + i * 6.3; zz = -11 - (i * 37 % 19); lid.box(a, a + 2.6, 22.9, 24.3, zz - 1.9, zz, M['metal'], 'b'); lid.cyl(a + .8, zz - .95, 24.3, 24.36, .52, M['dark'], 20); lid.cyl(a + 1.85, zz - .95, 24.3, 24.36, .52, M['dark'], 20)
+        xs = s * BX; mall.box(min(xs, xs - s*.4), max(xs, xs - s*.4), 0, 14, BZ, .1, M['acp'], 'tb'); lid.box(min(xs, xs - s*.4), max(xs, xs - s*.4), 14, 23.5, BZ, .1, M['acp'], 'b')
+        for m, y0, y1 in ((mall, .6, 14), (lid, 14, 19.2)):      # slats wrap both corners
+            a, b = s * (BX - 2.2), s * (BX + .75); q0, q1 = min(a, b), max(a, b); m.poly([(q0, y0, 1.0), (q1, y0, 1.0), (q1, y1, 1.0), (q0, y1, 1.0)], M['slats']); q = [(b, y0, 1.0), (b, y0, -6), (b, y1, -6), (b, y1, 1.0)]; m.poly(q if s > 0 else q[::-1], M['slats']); q = [(a, y0, .34), (a, y0, 1.0), (a, y1, 1.0), (a, y1, .34)]; m.poly(q if s > 0 else q[::-1], M['slats'])
+            if y1 > 15: m.poly([(q0, y1, 1.0), (q1, y1, 1.0), (q1, y1, -6), (q0, y1, -6)], M['dark'])
+    mall.box(-BX, BX, 0, 14, BZ - .4, BZ, M['acp'], 'tb'); lid.box(-BX, BX, 14, 23.5, BZ - .4, BZ, M['acp'], 'b'); lid.poly([(-BX, 22.9, .1), (BX, 22.9, .1), (BX, 22.9, BZ), (-BX, 22.9, BZ)], M['roof'])
+    X = np.linspace(-BX, BX, 51)      # panels that rise in one curve behind the slatted box, with the roof bent over them
+    for a, b in zip(X[:-1], X[1:]):
+        ya, yb = crest(a), crest(b); D = -11.; lid.poly([(a, 22.9, .34), (b, 22.9, .34), (b, yb, .34), (a, ya, .34)], M['band']); lid.poly([(b, 22.9, D), (a, 22.9, D), (a, ya, D), (b, yb, D)], M['acp']); lid.poly([(a, ya, .62), (b, yb, .62), (b, yb, D), (a, ya, D)], M['roof']); lid.poly([(a, ya - .30, .62), (b, yb - .30, .62), (b, yb, .62), (a, ya, .62)], M['metal']); lid.poly([(a, ya - .30, .34), (b, yb - .30, .34), (b, yb - .30, .62), (a, ya - .30, .62)], M['metal'])
+    for i in range(27): x = -37.2 + i * 2.86; y = crest(x) - .75; lid.box(x - .035, x + .035, y, y + .07, .34, 1.55, M['metal'], 'k'); lid.box(x - 1.43, x + 1.43, y + .0, y + .05, 1.5, 1.56, M['metal']) if abs(crest(x + 1.43) - crest(x - 1.43)) < .25 else None
+    lid.poly([(BX, 22.9, .34), (BX, 22.9, -11), (BX, crest(BX), -11), (BX, crest(BX), .34)], M['band']); lid.poly([(-BX, 22.9, -11), (-BX, 22.9, .34), (-BX, crest(-BX), .34), (-BX, crest(-BX), -11)], M['band'])
+    for y, n, x0 in ((25.0, 5, 8.), (28.3, 3, 14.6)):
+        for i in range(n): x = x0 + i * 3.3; lid.box(x - .85, x + .85, y - .08, y + .92, .34, .42, M['frame'], 'k'); rooms(lid, [(x - .78, .43), (x + .78, .43)], y, y + .84, .84, 'wind', i, 1.56)
+    for i in range(9): a = -34 + i * 6.3; zz = -16 - (i * 37 % 19); lid.box(a, a + 2.6, 22.9, 24.3, zz - 1.9, zz, M['metal'], 'b'); lid.cyl(a + .8, zz - .95, 24.3, 24.36, .52, M['dark'], 20); lid.cyl(a + 1.85, zz - .95, 24.3, 24.36, .52, M['dark'], 20)
     for i in range(4): lid.cyl(-30 + i * 3.1, -30, 22.9, 25.2, 1.1, M['black'], 20)
-    for i in range(40): a = -BX + .1 + i * (2 * BX - .2) / 39; lid.box(a - .022, a + .022, 23.5, 24.5, .22, .27, M['metal'], 'b')
-    for y in (23.95, 24.46): lid.box(-BX, BX, y, y + .04, .22, .27, M['metal'])
-    # ---- slatted black box; its slats run down to the pavement beside the portal
-    x, y1, z = 13., 24.9, 3.2; B = lid; B.box(-x, x, LV, y1, -.4, z - .28, M['louvb'], 'b'); mall.box(-x, x, 8.75, LV, -.4, z - .28, M['louvb'], 't'); [mall.box(min(s*x, s*10.0), max(s*x, s*10.0), 0, 8.75, -.4, z - .28, M['louvb'], 't') for s in (-1, 1)]
-    def slat(m, a, b, y, ends):
-        m.poly([(a, y - .05, z), (b, y - .05, z), (b, y + .055, z - .03), (a, y + .055, z - .03)], M['louv']); m.poly([(a, y + .055, z - .03), (b, y + .055, z - .03), (b, y + .075, z - .22), (a, y + .075, z - .22)], M['louv']); m.poly([(a, y - .03, z - .22), (b, y - .03, z - .22), (b, y - .05, z), (a, y - .05, z)], M['louv'])
-        for s in ends: X = s * (x + .12); q = [(X, y - .05, z), (X, y - .05, -.3), (X, y + .06, -.3), (X, y + .06, z)]; m.poly(q if s > 0 else q[::-1], M['louv'])
-    n = 118
-    for i in range(n):
-        y = .16 + i * (y1 - .2) / n; m = lid if y > LV else mall
-        if y > 8.85: slat(m, -x - .12, x + .12, y, (-1, 1))
-        else: slat(m, -x - .12, -10.1, y, (-1,)); slat(m, 10.1, x + .12, y, (1,))
-    lid.box(-x - .1, x + .1, y1, y1 + .12, -.4, z + .02, M['louv'], 'b'); mall.box(-10.2, 10.2, 8.80, 8.84, 3.6, 3.9, M['cove'], 'b')
+    # ---- slatted box: dark horizontal bars before three bays of windows; the bars reach the pavement beside the portal
+    x, y1, z = 13.12, 24.9, 3.2
+    for m, y0, y_ in ((mall, 8.85, LV), (lid, LV, y1)): m.poly([(-x, y0, z), (x, y0, z), (x, y_, z), (-x, y_, z)], M['slats'])
+    for s in (-1, 1):
+        a, b = sorted((s * 10.1, s * x)); mall.poly([(a, .3, z), (b, .3, z), (b, 8.85, z), (a, 8.85, z)], M['slats'])
+        for m, y0, y_ in ((mall, .3, LV), (lid, LV, y1)): q = [(s * x, y0, z), (s * x, y0, -.3), (s * x, y_, -.3), (s * x, y_, z)]; m.poly(q if s > 0 else q[::-1], M['slats'])
+    lid.poly([(-x, y1, z), (x, y1, z), (x, y1, -.4), (-x, y1, -.4)], M['dark']); lid.box(-x - .1, x + .1, y1, y1 + .14, .3, z + .06, M['dark'], 'b'); mall.box(-10.2, 10.2, 8.80, 8.84, 3.6, 3.9, M['cove'], 'b')
     # ---- portal
     for s in (-1, 1):
-        a, b = sorted((s * 8.5, s * 10.1)); cladding(mall, a, b, 0, 6.9, 4.5, 1.6, 1.15); mall.box(a, b, 0, 6.9, -.2, 4.45, M['panel'], 'bf'); a, b = sorted((s * 8.52, s * 8.44)); mall.box(a, b, .1, 6.6, 3.9, 4.0, M['cove'], '')
-    cladding(mall, -10.1, 10.1, 6.9, 8.78, 4.6, 1.44, .94); mall.box(-10.1, 10.1, 6.9, 8.78, -.2, 4.55, M['panel'], 'fb'); mall.poly([(-8.5, 6.9, -.2), (8.5, 6.9, -.2), (8.5, 6.9, 4.55), (-8.5, 6.9, 4.55)], M['wood'])
+        a, b = sorted((s * 8.5, s * 10.1)); mall.box(a, b, 0, 6.9, -.2, 4.5, M['acpw'], 'b'); a, b = sorted((s * 8.52, s * 8.44)); mall.box(a, b, .1, 6.6, 3.9, 4.0, M['cove'], '')
+    mall.box(-10.1, 10.1, 6.9, 8.78, -.2, 4.6, M['acpw'], 'b'); mall.poly([(-8.5, 6.9, -.2), (8.5, 6.9, -.2), (8.5, 6.9, 4.55), (-8.5, 6.9, 4.55)], M['wood'])
     for xx in (-2.9, 2.9): mall.cyl(xx, 3.4, 0, 6.9, .34, M['panel'], 28, cap=False); mall.cyl(xx, 3.4, 0, .14, .42, M['metal'], 28)
     for i in range(7):
         for zz in (1.1, 3.0): xx = -7.2 + i * 2.4; mall.poly([(xx - .13, 6.89, zz - .13), (xx + .13, 6.89, zz - .13), (xx + .13, 6.89, zz + .13), (xx - .13, 6.89, zz + .13)], M['lamp'])
@@ -185,17 +220,17 @@ def build():
         for k in range(9): a = k * 2.4; q = .16 + .05 * k; xx, zz, yy = cx + math.cos(a) * q, 2.0 + math.sin(a) * q, 5.2 + (k * 7 % 9) * .11; mall.box(xx - .004, xx + .004, yy + .1, 6.9, zz - .004, zz + .004, M['dark'], 'tb'); mall.cyl(xx, zz, yy, yy + .11, .055, M['lamp'], 8, .03)
     mall.box(-13, 13, 8.9, 13.9, -.5, -.42, M['shopw'], 'tb')
     # ---- entrance hall
-    H = 13.2; mall.box(-12.9, 12.9, 0, H, -14, -.2, M['shopw'], 'fbt'); mall.poly([(-12.9, .02, .3), (12.9, .02, .3), (12.9, .02, -14), (-12.9, .02, -14)], M['stone']); mall.poly([(-12.9, 8.6, -5.5), (12.9, 8.6, -5.5), (12.9, 8.6, -.4), (-12.9, 8.6, -.4)], M['shopw']); mall.poly([(-12.9, H, -14), (12.9, H, -14), (12.9, H, -.4), (-12.9, H, -.4)], M['shopw'])
+    H = 13.2; mall.poly([(-12.9, 0, -14), (12.9, 0, -14), (12.9, H, -14), (-12.9, H, -14)], M['shopw']); mall.poly([(-12.9, 0, -.2), (-12.9, 0, -14), (-12.9, H, -14), (-12.9, H, -.2)], M['shopw']); mall.poly([(12.9, 0, -14), (12.9, 0, -.2), (12.9, H, -.2), (12.9, H, -14)], M['shopw']); mall.poly([(-12.9, .02, .3), (12.9, .02, .3), (12.9, .02, -14), (-12.9, .02, -14)], M['stone']); mall.poly([(-12.9, 8.6, -5.5), (12.9, 8.6, -5.5), (12.9, 8.6, -.4), (-12.9, 8.6, -.4)], M['shopw']); mall.poly([(-12.9, H, -14), (12.9, H, -14), (12.9, H, -.4), (-12.9, H, -.4)], M['shopw'])
     for i in range(8): xx = -10.5 + i * 3; [mall.poly([(xx - .8, 8.59, zz - .1), (xx + .8, 8.59, zz - .1), (xx + .8, 8.59, zz + .1), (xx - .8, 8.59, zz + .1)], M['warm']) for zz in (-1.6, -4)]; mall.poly([(xx - .8, H - .01, -9.1), (xx + .8, H - .01, -9.1), (xx + .8, H - .01, -8.7), (xx - .8, H - .01, -8.7)], M['warm'])
     for s in (-1, 1): escalator(mall, s * 1.3, 0, 5.1, -4.4, 8.6)
     mall.box(-12.9, 12.9, 4.7, 5.12, -14, -12.9, M['white']); [mall.box(xx - .02, xx + .02, 5.12, 6.1, -12.95, -12.91, M['metal']) for xx in np.arange(-12.6, 12.7, 1.4)]; mall.box(-12.9, 12.9, 6.1, 6.15, -12.96, -12.9, M['metal'])
-    mall.box(-7.6, -4.6, 0, 1.05, -4.9, -4.1, M['wood'], 'b'); mall.box(-7.7, -4.5, 1.05, 1.1, -5., -4., M['stone']); mall.box(-7.2, -5, 2.2, 3.1, -13.95, -13.9, M['screen'], 'k'); mall.box(4.8, 7.6, 1.2, 3.4, -13.95, -13.9, M['menu'], 'k')
-    for s in (-1, 1): mall.box(s * 5.6 - .55, s * 5.6 + .55, 0, 2.05, -2.5, -2.38, M['black'], 'b'); mall.box(s * 5.6 - .48, s * 5.6 + .48, .25, 1.98, -2.38, -2.37, M['menu' if s < 0 else 'screen'], 'k')
+    mall.box(-7.6, -4.6, 0, 1.05, -4.9, -4.1, M['wood'], 'b'); mall.box(-7.7, -4.5, 1.05, 1.1, -5., -4., M['stone']); [poster(mall, x - .75, x + .75, 1.1, 3.4, -13.9) for x in (-8.2, -6.1, 5.2, 7.4, 9.6)]
+    for s in (-1, 1): mall.box(s * 5.6 - .55, s * 5.6 + .55, 0, 2.05, -2.5, -2.38, M['black'], 'b'); poster(mall, s * 5.6 - .48, s * 5.6 + .48, .25, 1.98, -2.37)
     # glass doors with frames and long handles
     for i in range(8): xx = -8.5 + i * 17 / 7; mall.box(xx - .045, xx + .045, 0, 6.9, -.1, .06, M['dark'], 'tb')
     for y in (2.55, 4.7, 6.82): mall.box(-8.5, 8.5, y - .04, y + .04, -.1, .06, M['dark'])
     for i in range(7): c = -8.5 + (i + .5) * 17 / 7; mall.box(c - .015, c + .015, 0, 2.5, -.06, .02, M['dark'], 'tb'); [mall.box(c + d - .015, c + d + .015, .75, 1.75, .06, .09, M['brass']) for d in (-.12, .12)] if 1 < i < 5 else None
-    glass.poly([(-8.5, 0, 0), (8.5, 0, 0), (8.5, 6.9, 0), (-8.5, 6.9, 0)], G); mall.box(-3.4, 3.4, .016, .03, .3, 2.0, M['dark'], 'b')
+    pane(glass, -8.5, 8.5, 0, 6.9, 0, 1, 1, 'glassp'); mall.box(-3.4, 3.4, .016, .03, .3, 2.0, M['dark'], 'b')
     # ---- cinema floor, open to the sky once the lid is off
     hs = [(h, d, h['x'] - d['W'] / 2 - .02, h['x'] + d['W'] / 2 + .02, -12. - d['L'], -12.) for h in HALLS for d in [hall_dims(h)]]
     lobby.poly([(-BX+.4, LV, 0), (BX-.4, LV, 0), (BX-.4, LV, -12), (-BX+.4, LV, -12)], M['stone']); lobby.box(-BX, BX, LV, LV + .55, -.3, 0, M['white'], 'b')
@@ -232,17 +267,11 @@ def build():
         c = s * 35.2; lobby.box(c - 1.8, c + 1.8, LV, LV + 1.05, -8.6, -7.9, M['wood'], 'b'); lobby.box(c - 1.9, c + 1.9, LV + 1.05, LV + 1.1, -8.7, -7.8, M['stone']); lobby.box(c - 1.7, c + 1.7, LV + .05, LV + .08, -7.9, -7.88, M['cove'], 'k')
     # ---- blue glass tower on its real footprint
     xs, zs = zip(*TOWN['tower']); tx0, tx1, tz0, tz1 = min(xs) + 1, max(xs) - 1, min(zs) + 1, min(max(zs) - 1, BZ - 1.2); fl, FH = 17, 3.75; nb = int((tx1 - tx0) / 1.6); nd = int((tz1 - tz0) / 1.6)
-    for f in range(fl):
-        y = f * FH; tower.box(tx0, tx1, y, y + .55, tz0, tz1, M['blue'], 'k')
-        for i in range(nb):
-            a, b = tx0 + (tx1 - tx0) * i / nb, tx0 + (tx1 - tx0) * (i + 1) / nb; u = rng.random(); mm = M['tw'] if u > .80 else M['tc'] if u > .74 else M['glassb']; tower.poly([(a, y + .55, tz1), (b, y + .55, tz1), (b, y + FH, tz1), (a, y + FH, tz1)], mm); tower.box(b - .04, b + .04, y + .55, y + FH, tz1, tz1 + .1, M['blue'], 'tbk')
-        for i in range(nd):
-            a, b = tz1 - (tz1 - tz0) * i / nd, tz1 - (tz1 - tz0) * (i + 1) / nd
-            for xx, s in ((tx1, 1), (tx0, -1)): u = rng.random(); mm = M['tw'] if u > .82 else M['tc'] if u > .76 else M['glassb']; q = [(xx, y + .55, a), (xx, y + .55, b), (xx, y + FH, b), (xx, y + FH, a)]; tower.poly(q if s > 0 else q[::-1], mm)
-        if f > 2:       # white fins that wrap the right-hand corner
-            for k in range(3): yy = y + .5 + k * 1.2; tower.box(tx1 - 7.5, tx1 + .55, yy, yy + .34, tz1 + .1, tz1 + .55, M['white']); tower.box(tx1 + .1, tx1 + .55, yy, yy + .34, tz1 - 5, tz1 + .55, M['white'])
+    rooms(tower, [(tx0, tz0), (tx0, tz1), (tx1, tz1), (tx1, tz0)], 0, fl * FH, FH, 'wint', 0, 3.2)
+    for f in (4, 8, 12, 16): y = f * FH; tower.box(tx0 + (tx1 - tx0) * .5, tx1 + .5, y - .5, y + .5, tz1, tz1 + .5, M['dark']); tower.box(tx1, tx1 + .5, y - .5, y + .5, tz1 - 9, tz1, M['dark'])
+    tower.box((tx0 + tx1) / 2 - .35, (tx0 + tx1) / 2 + .35, 20, fl * FH, tz1, tz1 + .25, M['dark'], 'b'); tower.box(tx0 - .1, tx0 + .5, 20, fl * FH, tz1, tz1 + .2, M['dark'], 'b')
     tower.box(tx0 - .2, tx1 + .6, fl * FH, fl * FH + 1.3, tz0, tz1 + .6, M['white'], 'b'); tower.box(tx0 + 6, tx1 - 8, fl * FH + 1.3, fl * FH + 4.6, tz0 + 4, tz1 - 4, M['slab'], 'b')
-    street(site); return {k: v.build(k) for k, v in dict(mall=mall, lid=lid, lobby=lobby, site=site, tower=tower, glass=glass).items()}
+    ground(site); return {k: v.build(k) for k, v in dict(mall=mall, lid=lid, lobby=lobby, site=site, tower=tower, glass=glass).items()}
 
 def dusk(strength=1.5):
     """Just after sunset: a bright sky that still lights everything, warm in the west."""
@@ -274,18 +303,8 @@ if __name__ == '__main__':
         if 'c' in arg: O['lobby'].hide_render = True; preview(TMP + '/m3.png', (19, 1.8, 9.2), (6, 4.6, -2), 62, 1000, 750, 24)
         if 'b' in arg: O['lid'].hide_render = True; [setattr(o, 'hide_render', True) for o in S]; preview(TMP + '/m2.png', (6, 36, 20), (0, 13, -14), 50, 1000, 750, 24)
         sys.exit()
-    if '--geo' in arg: [unwrap(O[k]) for k in ('mall', 'lid', 'lobby', 'site', 'tower')]; export(list(O.values()) + S, 'mall'); print('GEO DONE'); sys.exit()
-    hide = lambda on: [setattr(o, 'hide_render', on) for o in S]; which = [a for a in arg if a in ('mall', 'lid', 'lobby', 'site', 'tower', 'lid_sign')]; size = dict(mall=2560, lid=2048, lobby=2048, site=2048, tower=1024); spp = dict(mall=36, lid=24, lobby=36, site=36, tower=16)
-    for k in ('mall', 'lid', 'lobby', 'site', 'tower'): unwrap(O[k])     # always all of them, so the sheets match the geometry
-    for k in which:
-        hide(k != 'lid_sign'); O['lid'].hide_render = k == 'lobby'; O['lobby'].hide_render = k != 'lobby'
-        if k == 'lid_sign':
-            sky.inputs[1].default_value = 0; bpy.data.objects['sun'].hide_render = True
-            for m in bpy.data.materials:
-                e = m.node_tree and m.node_tree.nodes.get('EMIT')
-                if e and not (m.name[0] == 's' and m.name[1:].isdigit()) and m.name != 'word': e.inputs[1].default_value = 0
-            save(bake(O['lid'], 1024, 32, k), k, span=4.); print('DONE', k, flush=True); continue
-        if k == 'lobby':
-            for x in (-28, -14, 0, 14, 28): l = bpy.data.lights.new('l', 'AREA'); l.energy = 1500; l.size = 9; l.color = (1, .82, .62); lo = bpy.data.objects.new('l', l); bpy.context.collection.objects.link(lo); lo.location = V(x, 24, -5)
-        save(bake(O[k], size[k], spp[k], k), k, span=8.); print('DONE', k, flush=True)
-    export(list(O.values()) + S, 'mall'); print('ALL DONE', flush=True)
+    for k in ('mall', 'lid', 'lobby', 'tower'): unwrap(O[k])     # always all of them, so the sheets match the geometry
+    flatuv(O['site']); O['lobby'].hide_render = True; [setattr(o, 'hide_render', True) for o in S]
+    if '--geo' not in arg:
+        for k in [a for a in arg if a in ('mall', 'lid', 'site', 'tower')] or ('mall', 'lid', 'site', 'tower'): two(O[k], dict(mall=2048, lid=2048, site=1024, tower=512)[k], 10, k); print('DONE', k, flush=True)
+    O.pop('site'); export(list(O.values()) + S, 'mall'); print('ALL DONE', flush=True)
