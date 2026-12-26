@@ -7,6 +7,10 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { open, serve, type Rules } from './index.ts';
 import { addisDay, addDays, showStart } from '../src/lib/time.ts';
+import { use } from '../src/lib/programme.ts';
+import { fixed } from '../src/lib/fixed.ts';
+
+use(fixed());
 
 const A = 'holder-aaaaaaaaaaaaaaaa', B = 'holder-bbbbbbbbbbbbbbbb';
 const show = `${addDays(addisDay(), 1)}_1800_C1`;

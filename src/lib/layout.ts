@@ -9,7 +9,7 @@ export interface Hall {
 }
 export interface Cinema {
   id: CinemaId; name: string; am: string; short?: string; area: string; areaAm: string; at: number[]; half: number; back: number; lv: number; top: number; /** Half the width and the height of the front. */ face: number[]; front: number[][]; /** What the camera frames from the street: width, height, middle. */ shot: number[]; /** Side walls: where, from, to, height. */ sides: number[][]; /** Their colour. */ render: string;
-  /** Times copied from what the cinema itself posted. */ posted: boolean; price: number; tint: string; halls: Hall[];
+  price: number; tint: string; halls: Hall[];
 }
 export interface Seat { id: string; row: number; col: number; block: number; x: number; y: number; z: number; yaw: number }
 
