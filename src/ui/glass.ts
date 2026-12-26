@@ -52,9 +52,10 @@ export function slider(host: HTMLElement, at: () => number, pick: (i: number) =>
 /** One panel for the whole app: it changes shape from step to step instead of being swapped. */
 export function morph(slab: HTMLElement, was?: DOMRect) {
   const skin = slab.querySelector<HTMLElement>(':scope > .skin'); if (!skin || still.matches) return;
-  if (!was) { slab.classList.add('enter'); return; }
+  slab.classList.add('swift'); const calm = () => slab.classList.remove('swift'); // frosted glass is dear while it moves
+  if (!was) { slab.classList.add('enter'); slab.addEventListener('animationend', (e) => { if (e.target === slab) calm(); }); return; }
   const n = slab.getBoundingClientRect(); slab.classList.add('morph');
-  skin.animate([{ left: was.left - n.left + 'px', top: was.top - n.top + 'px', width: was.width + 'px', height: was.height + 'px' }, { left: '0px', top: '0px', width: n.width + 'px', height: n.height + 'px' }], { duration: 620, easing: getComputedStyle(slab).getPropertyValue('--spring').trim() || 'ease-out' });
+  skin.animate([{ left: was.left - n.left + 'px', top: was.top - n.top + 'px', width: was.width + 'px', height: was.height + 'px' }, { left: '0px', top: '0px', width: n.width + 'px', height: n.height + 'px' }], { duration: 620, easing: getComputedStyle(slab).getPropertyValue('--spring').trim() || 'ease-out' }).finished.then(calm, calm);
 }
 
 /** Light gathers where a finger touches glass. */

@@ -198,7 +198,7 @@ export function heavens(ridge: THREE.Texture, r = 1400) {
         float k = cloud(q), k2 = cloud(q + to*.55), body = smoothstep(.50, .76, k)*smoothstep(.015, .10, v.y), edge = clamp((k - k2)*5. + .42 + .25*w*(1. - max(uSun.y, 0.)), 0., 1.); vec3 lit = mix(uCloudB, uCloudA*(.35 + .75*w), edge) + uSunC*.05*pow(max(dot(v, uSun), 0.), 12.); c = mix(c, lit, body*(.86 - .30*smoothstep(.7, 1., k)*0.));
         vec2 sp = v.xz/(v.y + .35)*70., sf = floor(sp); c += uStar*step(.985, hash(sf))*smoothstep(.13, .03, length(fract(sp) - .5))*smoothstep(.12, .6, v.y)*(1. - body)*vec3(.6,.65,.8)*.35*(.7 + .3*sin(uClock*1.7 + hash(sf + 3.)*40.));
         float deg = an*57.29578 + 360., e = land(deg) + (texture2D(uNoise, vec2(deg*.021, .5)).g - .5)*.004, px = fwidth(v.y) + .0004; vec3 hill = mix(heaven(vec3(v.x, .02, v.z)), skylight(vec3(0.,1.,0.))*vec3(.10,.12,.09), exp(-max(e - v.y, 0.)*0.)*.42); if (uLamp > 0.) { vec2 h = vec2(deg*2.6, v.y*900.), hf = floor(h); hill += step(.93, hash(hf))*smoothstep(.3, .05, length(fract(h) - .5))*vec3(1.,.72,.40)*.22*uLamp*smoothstep(e, e - .02, v.y); }
-        c = mix(c, hill, smoothstep(px, -px, v.y - e)); gl_FragColor = vec4(film(c), 1.); }` })); m.frustumCulled = false; m.renderOrder = -10; return m;
+        c = mix(c, hill, smoothstep(px, -px, v.y - e)); gl_FragColor = vec4(film(c), 1.); }` })); m.frustumCulled = false; m.renderOrder = 4; /* after everything that hides it */ return m;
 }
 
 // ---- sheets mixed once, when a cinema opens ----------------------------------
@@ -214,15 +214,16 @@ export function mix2(r: THREE.WebGLRenderer, open: THREE.Texture, lamps: THREE.T
 /** All scans of walls and ground in one stack: shape, tone and roughness of each. */
 export function stack(r: THREE.WebGLRenderer, scans: { n: THREE.Texture; g: THREE.Texture }[], size: number) {
   const t = new THREE.WebGLArrayRenderTarget(size, size, scans.length, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 } as THREE.RenderTargetOptions); t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping;
-  scans.forEach((s, i) => { const m = pass('varying vec2 v; uniform sampler2D n, g; void main(){ vec2 u = vec2(v.x, v.y); gl_FragColor = vec4(texture2D(n, u).rg, texture2D(g, vec2(u.x, u.y*.5 + .5)).r, texture2D(g, vec2(u.x, u.y*.5)).r); }', { n: { value: s.n }, g: { value: s.g } }); paintTo(r, t as unknown as THREE.WebGLRenderTarget, m, i); m.dispose(); s.n.dispose(); s.g.dispose(); }); world.uGrain.value = t.texture; return t;
+  scans.forEach((s, i) => { const m = pass('varying vec2 v; uniform sampler2D n, g; void main(){ vec2 u = vec2(v.x, v.y); gl_FragColor = vec4(texture2D(n, u).rg, texture2D(g, vec2(u.x, u.y*.5 + .5)).r, texture2D(g, vec2(u.x, u.y*.5)).r); }', { n: { value: s.n }, g: { value: s.g } }); paintTo(r, t as unknown as THREE.WebGLRenderTarget, m, i); m.dispose(); }); world.uGrain.value = t.texture; return t;
 }
 
 /** The shadow of the sun and the mirror image of the street, drawn again only when the hour or the building has changed. */
 export class Mirror {
-  shade = new THREE.WebGLRenderTarget(2048, 2048, { depthBuffer: true }); cam = new THREE.OrthographicCamera(-78, 78, 78, -78, 1, 420); casters: { o: THREE.Object3D; m?: THREE.Material }[] = []; private solid = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }); private stale = true; private face = 6; private off: () => void; private eyes: THREE.CubeCamera; private seen = -9;
+  shade = new THREE.WebGLRenderTarget(2048, 2048, { depthBuffer: true, format: THREE.RedFormat }); cam = new THREE.OrthographicCamera(-78, 78, 78, -78, 1, 420); casters: { o: THREE.Object3D; m?: THREE.Material }[] = []; private solid = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }); private stale = true; private face = 6; private off: () => void; private eyes: THREE.CubeCamera; private seen = -9;
   constructor(private r: THREE.WebGLRenderer, public cube: THREE.WebGLCubeRenderTarget, at: THREE.Vector3, layer: number) {
     const d = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.shade.depthTexture = d; r.initRenderTarget(this.shade); world.uShade.value = d; world.uEnv.value = cube.texture; this.cam.layers.set(7); this.eyes = new THREE.CubeCamera(0.5, 2600, cube); this.eyes.position.copy(at); this.eyes.children.forEach((c) => c.layers.set(layer)); this.eyes.updateMatrixWorld(true); this.off = onHour(() => (this.stale = true));
   }
+  private rest = 0; /** The next frame draws the shadows again. */ get due() { return this.stale && this.rest <= 1; } /** After the graphics chip has forgotten everything. */ wake() { this.r.initRenderTarget(this.shade); this.stale = true; }
   /** Something that throws a shadow has moved. */ moved() { this.stale = true; this.face = Math.min(this.face, 6); }
   private sunk(root: THREE.Object3D) {
     const s = sky.uSun.value; if (s.y < 0.01) { this.stale = false; return; } this.cam.position.copy(s).multiplyScalar(210).add(new THREE.Vector3(0, 8, 2)); this.cam.lookAt(0, 8, 2); this.cam.updateMatrixWorld(true); world.uShadeM.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse);
@@ -230,7 +231,7 @@ export class Mirror {
   }
   /** Once a frame. all: do everything now. */
   update(root: THREE.Object3D, hide: { visible: boolean }[], all = false) {
-    if (this.stale || all) { this.sunk(root); if (all || Math.abs(sky.uHour.value - this.seen) > 0.08) { this.face = 0; this.seen = sky.uHour.value; } }
+    this.rest--; if ((this.stale && this.rest < 1) || all) { this.rest = 5; this.sunk(root); if (all || Math.abs(sky.uHour.value - this.seen) > 0.08) { this.face = 0; this.seen = sky.uHour.value; } }
     if (this.face > 5) return; const was = hide.map((h) => h.visible); hide.forEach((h) => (h.visible = false)); const r = this.r, auto = r.autoClear, mips = this.cube.texture.generateMipmaps; r.autoClear = true; if (this.eyes.coordinateSystem !== r.coordinateSystem) { this.eyes.coordinateSystem = r.coordinateSystem; this.eyes.updateCoordinateSystem(); } this.eyes.updateMatrixWorld(true); const own = world.uEnv.value; world.uEnv.value = blank;
     do { this.cube.texture.generateMipmaps = mips && this.face === 5; r.setRenderTarget(this.cube, this.face); r.render(root as THREE.Scene, this.eyes.children[this.face] as THREE.Camera); this.face++; } while (all && this.face < 6); this.cube.texture.generateMipmaps = mips; r.setRenderTarget(null); r.autoClear = auto; world.uEnv.value = own; hide.forEach((h, i) => (h.visible = was[i]));
   }

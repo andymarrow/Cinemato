@@ -3,6 +3,7 @@ import { OUTDOOR, ROOM, built, clear, heavens, thing, world } from './outdoors';
 import { Build, street, type Laid } from './street';
 import { rng } from '../lib/audience';
 import type { CinemaId } from '../lib/layout';
+import { Sight } from './sight';
 
 export interface TownMap { runs: { z: number[]; w: number }[]; rail: number[][]; stand: number; sky: number[] }
 export interface Place { dolls: number[][]; plants: number[][]; up: number[][]; out: number[][]; pots: number[][]; trees: number[][]; walk: number; signs: string[] }
@@ -117,13 +118,14 @@ export function town(a: { id: CinemaId; gone: ReturnType<typeof screen>; map: To
   // ---- trees and pots
   const leafy = thing('tree', { map: a.leaf }), leafShade = new THREE.ShaderMaterial({ colorWrite: false, side: THREE.DoubleSide, uniforms: { map: { value: a.leaf } }, vertexShader: 'attribute vec4 color; varying vec2 u; varying float g; void main(){ u = uv; g = color.g; gl_Position = projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'uniform sampler2D map; varying vec2 u; varying float g; void main(){ if (g > .5 && texture2D(map, u).a < .42) discard; gl_FragColor = vec4(1.); }' }); a.leaf.anisotropy = 4;
   const runs = map.runs.map((q) => ({ l: line(q.z), w: q.w })), R2 = runs[runs.length - 1], T = map.rail.map(line);
-  const put = (geo: THREE.BufferGeometry, mat: THREE.Material, at: number[][], shade?: THREE.Material | true) => { const m = new THREE.InstancedMesh(geo, mat, at.length); at.forEach(([x, y, z, ry = 0, s = 1], i) => m.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, ry), S.setScalar(s)))); m.frustumCulled = false; g.add(m); if (shade) casters.push({ o: m, m: shade === true ? undefined : shade }); return m; };
+  const sight = new Sight(); let seen = true;
+  const put = (geo: THREE.BufferGeometry, mat: THREE.Material, at: number[][], shade?: THREE.Material | true, far?: THREE.BufferGeometry, beyond?: number) => { const m = new THREE.InstancedMesh(geo, mat, at.length); at.forEach(([x, y, z, ry = 0, s = 1], i) => m.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, ry), S.setScalar(s)))); m.frustumCulled = false; g.add(m); if (shade) casters.push({ o: m, m: shade === true ? undefined : shade }); if (shade === true) return m; /* people keep their clothes: their order must not change */ const f = far && new THREE.InstancedMesh(far, mat, at.length); if (f) { f.frustumCulled = false; g.add(f); if (shade) casters.push({ o: f, m: shade }); } sight.stand(m, f, beyond); return m; };
   const spots: number[][] = place.pots.map(([x, z]) => [x, 0.46, z, r() * 6, 0.62 + r() * 0.2]); for (const [x, y, z, s] of laid.trees) spots.push([x, y, z, r() * 6, s]);
   for (let x = -160; x < 165; x += 13) if (Math.abs(x) > a.half + 5) spots.push([x + r() * 4, 0, 1.5 - r() * 3, r() * 6, 0.8 + r() * 0.5]);
   for (let x = -150; x < 160; x += 17) if (Math.abs(x - 11) > 14) spots.push([x + r() * 6, 0, R2.l.z(x) + R2.w / 2 + 6 + r() * 3, r() * 6, 0.9 + r() * 0.5]);
   for (const [x, z] of place.trees) spots.push([x, 0, z, r() * 6, 0.75 + r() * 0.4]);
   for (let i = 0; i < 60; i++) { const an = r() * 6.28, d = 70 + r() * 330, x = Math.sin(an) * d, z = -Math.abs(Math.cos(an) * d) - 12; if (z < a.back - 24 || Math.abs(x) > a.half + 32) spots.push([x, -0.2, z, r() * 6, 0.9 + r() * 0.9]); }
-  const by = (q: number[]) => q[2] > -14 && q[2] < 34 && Math.abs(q[0]) < 46; [0, 1, 2].forEach((k) => { const own = spots.filter((_, i) => i % 3 === k); put(a.trees['tree' + k], leafy, own.filter(by), leafShade); put(thin(a.trees['tree' + k]), leafy, own.filter((q) => !by(q)), leafShade); }); put(a.trees.plant, leafy, place.plants.map(([x, y, z], i) => [x, y, z, i * 1.7, y ? 0.95 : 1.1]));
+  [0, 1, 2].forEach((k) => put(a.trees['tree' + k], leafy, spots.filter((_, i) => i % 3 === k), leafShade, a.trees['treefar' + k] ?? thin(a.trees['tree' + k]), 44)); put(a.trees.plant, leafy, place.plants.map(([x, y, z], i) => [x, y, z, i * 1.7, y ? 0.95 : 1.1]));
   put(a.trees.shrub, leafy, [...laid.shrubs.map(([x, y, z, s], i) => [x, y, z, i * 2.1, s]), ...place.pots.flatMap(([x, z]) => [-0.7, 0, 0.7].map((d, i) => [x + d, 0.44, z - 0.3 + ((i * 7) % 3) * 0.25, i * 2, 0.55]))]);
 
   // ---- traffic
@@ -161,11 +163,13 @@ export function town(a: { id: CinemaId; gone: ReturnType<typeof screen>; map: To
       Q.setFromAxisAngle(Y, ry); const f = fleet[c.k], m = f.m[(x - from.x) ** 2 + (z - from.z) ** 2 + from.y ** 2 < 560 ? 0 : 1], at = m.count++; m.setMatrixAt(at, M.compose(P.set(x, y, z), Q, S.set(1, 1, 1))); (m.geometry.getAttribute('dye') as THREE.InstancedBufferAttribute).setXYZ(at, f.dye[c.i].r + (c.road ? 0 : 2), f.dye[c.i].g, f.dye[c.i].b);
     }
     tram.forEach((t, i) => { t.x += t.dir * 9.5 * q; if (t.x * t.dir > 360) t.x -= 720 * t.dir; const z = t.l.z(t.x), slope = (t.l.z(t.x + 9) - t.l.z(t.x - 9)) / 18; Q.setFromAxisAngle(Y, Math.atan2(-t.dir, -t.dir * slope)); trams.setMatrixAt(i, M.compose(P.set(t.x, 0.06, z), Q, S.set(1, 1, 1))); shade.setMatrixAt(moving + i, M.compose(P.set(t.x, 0.05, z), Q, S.set(4, 1, 30))); });
-    for (const f of fleet) for (const m of f.m) { m.geometry.getAttribute('dye').needsUpdate = true; m.visible = m.count > 0; }
-    for (const m of [...fleet.flatMap((f) => f.m), shade, beam, tail, trams]) m.instanceMatrix.needsUpdate = true; beam.visible = tail.visible = world.uLamp.value > 0.01;
+    for (const f of fleet) for (const m of f.m) { m.geometry.getAttribute('dye').needsUpdate = true; m.visible = seen && m.count > 0; }
+    for (const m of [...fleet.flatMap((f) => f.m), shade, beam, tail, trams]) m.instanceMatrix.needsUpdate = true; beam.visible = tail.visible = seen && world.uLamp.value > 0.01;
     for (const m of strides) m.count = 0;
     walkers.forEach((w, i) => { w.x += w.dir * w.v * q; if (Math.abs(w.x) > 80) w.x = -80 * w.dir; const z = w.far ? R2.l.z(w.x) + R2.w / 2 + 1.4 + w.lane : Math.min(place.walk, edge(w.x) - 2.2) + w.lane; const f = Math.floor((time.value * 7.4 * w.v) / 1.3 * +!still + w.ph) % 8, m = strides[w.who * 8 + f], here = (i * 7) % N < N * (0.1 + world.uTraffic.value); if (here && m.count < 8) { const at = m.count++; m.setMatrixAt(at, M.compose(P.set(w.x, 0.01, z), Q.setFromAxisAngle(Y, w.dir > 0 ? Math.PI / 2 : -Math.PI / 2), S.setScalar(w.s))); (m.geometry.getAttribute('dye') as THREE.InstancedBufferAttribute).setXYZ(at, w.dye.r, w.dye.g, w.dye.b); } feet.setMatrixAt(i, M.compose(P.set(w.x, 0.03, z), Q.identity(), here ? S.set(0.95, 1, 0.8) : S.setScalar(0))); }); feet.instanceMatrix.needsUpdate = true; for (const m of strides) if ((m.visible = m.count > 0)) { m.instanceMatrix.needsUpdate = true; m.geometry.getAttribute('dye').needsUpdate = true; }
   };
-  move(0); return { group: g, update: move, laid, casters };
+  // the road and everybody on it
+  const all_ = [-160, -80, 0, 80, 160], lo = Math.min(...runs.flatMap((q) => all_.map((x) => q.l.z(x) - q.w))), hi = Math.max(...runs.flatMap((q) => all_.map((x) => q.l.z(x) + q.w))), wheels = [...fleet.flatMap((f) => f.m), shade, beam, tail]; sight.zone(new THREE.Box3(new THREE.Vector3(-180, -1, lo - 14), new THREE.Vector3(180, 5, hi + 40)), (v) => { seen = v; wheels.forEach((m) => (m.visible = v)); });
+  move(0); return { group: g, sight, update: move, laid, casters, dispose: () => ridge.dispose() };
 }
 export { clear as glass };

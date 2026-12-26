@@ -36,7 +36,8 @@ It carries a test signature. Google Play needs your own key, which must never be
 | `src/three/` | `stage` cameras, split view and moving between cinemas, `city` the map of Addis, `hall` seats and audience, `film` projector, `town` the real neighbourhood, `surface` materials, `shaders` light. |
 | `src/app.ts` | Every screen and the flow between them. |
 | `src/lib/` | Layout, view scoring, Ethiopian time, programme, booking client. |
-| `server/` | Holds, bookings and the rule that a seat is sold once. |
+| `server/` | Holds, bookings, the rule that a seat is sold once, and limits for each address (`WRITES`, `READS` a minute; `PROXY=1` behind a proxy that names the real address). |
+| `blender/mid.mjs` | Makes `light.glb`: seats, people and trees with fewer faces, for a few metres away. Run `node blender/mid.mjs` again after exporting any of them. |
 
 ## Before opening it to the public
 
