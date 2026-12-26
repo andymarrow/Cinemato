@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addisHour, hourOf, Light, moodOf, moods, trafficAt, windowsAt } from './hour.ts';
+import { DAY, NIGHT, addisHour, hourOf, Light, moodOf, moods, trafficAt, windowsAt } from './hour.ts';
 import { dayWord, nextShow, whereOn } from './next.ts';
 import { use } from './programme.ts';
 
@@ -16,6 +16,7 @@ test('windows and traffic: noon, evening, after midnight, and no jumps', () => {
 });
 test('touching a showing moves the light there in 1.2 s and letting go brings it back', () => {
   const l = new Light(() => 10); assert.equal(l.tick(0.1), undefined); l.hold(20); for (let i = 0; i < 6; i++) l.tick(0.1); assert.ok(Math.abs(l.hour - 15) < 0.01); for (let i = 0; i < 7; i++) l.tick(0.1); assert.equal(l.hour, 20); assert.equal(l.tick(0.1), undefined); l.hold(); for (let i = 0; i < 13; i++) l.tick(0.1); assert.equal(l.hour, 10);
+  const k = new Light(() => 23); assert.equal(k.day, false); k.keep(DAY); assert.equal(k.day, true); k.tick(9); assert.equal(k.hour, DAY); k.hold(20); assert.equal(k.tick(9), undefined); k.hold(); assert.equal(k.tick(9), undefined); assert.equal(k.hour, DAY); k.keep(NIGHT, true); assert.equal(k.hour, NIGHT);
   const n = new Light(() => 23); n.hold(1); for (let i = 0; i < 6; i++) n.tick(0.1); assert.ok(n.hour < 0.01 || n.hour > 23.99, String(n.hour)); n.tick(9); assert.equal(n.hour, 1);
 });
 /** A programme of our own, so that these keep their meaning when the cinemas post new times. */

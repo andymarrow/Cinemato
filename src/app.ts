@@ -33,7 +33,7 @@ import { DRAWN, left, taste, type Left, type Want } from './lib/films';
 import { hand } from './ui/hand';
 import { opening } from './ui/tonight';
 import { dayWord, nextShow } from './lib/next';
-import { hourOf, Light } from './lib/hour';
+import { DAY, NIGHT, hourOf, Light } from './lib/hour';
 
 type Screen = 'loading' | 'sky' | 'city' | 'street' | 'programme' | 'seats' | 'sit' | 'details' | 'ticket' | 'way' | 'tickets' | 'films' | 'film';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -116,7 +116,7 @@ export class App {
 
   top(o: { back?: boolean; tools?: boolean } = {}) {
     return el('header', { class: 'top' }, o.back && el('button', { class: 'ib orb', 'aria-label': t().a.back, onclick: () => this.back() }, icon('back')), el('span', { class: 'gap' }),
-      o.tools && el('div', { class: 'tools pill' }, el('button', { class: 'ib', 'aria-label': t().a.sound, 'aria-pressed': String(soundOn()), onclick: (e: Event) => { wake(); setSound(!soundOn()); (e.currentTarget as HTMLElement).replaceChildren(icon(soundOn() ? 'sound' : 'mute')); (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(soundOn())); } }, icon(soundOn() ? 'sound' : 'mute')),
+      o.tools && el('div', { class: 'tools pill' }, this.sunMoon(), el('button', { class: 'ib', 'aria-label': t().a.sound, 'aria-pressed': String(soundOn()), onclick: (e: Event) => { wake(); setSound(!soundOn()); (e.currentTarget as HTMLElement).replaceChildren(icon(soundOn() ? 'sound' : 'mute')); (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(soundOn())); } }, icon(soundOn() ? 'sound' : 'mute')),
         el('button', { class: 'ib', 'aria-label': t().a.tickets, onclick: () => this.go('tickets') }, icon('ticket')),
         el('button', { class: 'ib tx', 'aria-label': t().a.lang, onclick: () => { setLang(lang === 'en' ? 'am' : 'en'); this.redraw(); } }, lang === 'en' ? 'አማ' : 'EN')));
   }
@@ -503,7 +503,12 @@ export class App {
   private mateTag() { const e = this.ui.querySelector<HTMLElement>(':is(.v-seats, .v-sit) .mate'), f = this.focus; if (!e || !f) return; const s = this.screen === 'sit' ? [...this.friend].sort((a, b) => Math.abs(a.col - f.col) - Math.abs(b.col - f.col))[0] : this.friend[Math.floor(this.friend.length / 2)], p = this.screen === 'sit' ? (Math.abs(s.row - f.row) < 2 ? this.stage.spot(s) : null) : this.stage.toScreen(s); e.style.visibility = p ? '' : 'hidden'; if (p) e.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y - 6).toFixed(1)}px) translate(-50%, -100%)`; }
 
   // ---- phone tilt and pointer --------------------------------------------
-  /** The light over Addis: the real hour, or the hour of the showing you touch. */ readonly light = new Light();
+  /** The light over Addis: day, until you ask for night. */ readonly light = this.sky0(new Light());
+  private sky0(l: Light) { l.keep(store.get('century.sky') === 'night' ? NIGHT : DAY, true); return l; }
+  /** Sun or moon: day and night at will, kept for next time. */
+  private sunMoon() {
+    const b = el('button', { class: 'ib', onclick: () => { const day = !this.light.day; this.light.keep(day ? DAY : NIGHT); store.set('century.sky', day ? 'day' : 'night'); fx.tick(); show(); } }); const show = () => { const to = this.light.day ? 'night' : 'day'; b.replaceChildren(icon(to === 'day' ? 'sun' : 'moon')); b.setAttribute('aria-label', t().a[to]); }; show(); return b;
+  }
   private shine(_ = 0, h = this.light.hour) { this.stage.setHour(h); airAt(h); }
   /** This touch cut a flight short, so it is not also a tap. */ private skipped = false;
   private input() {
