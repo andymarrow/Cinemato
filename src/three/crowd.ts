@@ -30,7 +30,7 @@ export function chairs(o: CrowdOpt) {
         vec3 e = house + film*(5.2*nl*shade + .16) , c = a*ao*e; float f = mix(f0, 1., F*(1. - rough*.8)); float up = max(n.y, 0.);
         c += ao*(uSoft > .5 && soft ? a*e*pow(1. - nv, 2.5)*1.5 : f*(picture(vP, R, rough)*shade*(1. - .6*uHouse) + vec3(1.,.90,.74)*lamps(vP, R, rough)*h*6.*ao + e*.16));
         float far = vK.w, rim = pow(1. - nv, 2.2); vec3 warm = vec3(1.,.66,.34);      // the ones you picked keep their cloth and catch a warm light; from above it is a small spotlight
-        c *= 1. - .32*far; c = mix(c, c*.42, vS.z*far*(1. - vS.y)); c = mix(c, vec3(1.,.56,.16)*ao*(.35 + 1.5*up + .4*rim), vS.y*far*.9); c += warm*vS.y*ao*(a*(.10 + .55*up)*2.*(1. - far) + rim*.05); c += (warm*a*(.5 + 2.2*up) + vec3(1.,.42,.10)*(.42*up + .06))*vS.w*ao*(1. - vS.z)*(.35 + .65*far);
+        c *= 1. - .32*far; c = mix(c, c*.42, vS.z*far*(1. - vS.y)); c = mix(c, vec3(1.,.56,.16)*ao*(.35 + 1.5*up + .4*rim), vS.y*far*.9); c += warm*vS.y*ao*(a*(.10 + .55*up)*2.*(1. - far) + rim*.05); c += (warm*a*(.5 + 2.2*up) + vec3(1.,.42,.10)*(.42*up + .06))*vS.w*ao*(1. - vS.z)*(.35 + .65*far); c = mix(c, vec3(.95,.46,.13)*ao*(.22 + .8*up), vS.w*far*(1. - vS.z)*(1. - vS.y)*.6);
         gl_FragColor = expose(c, vE); }` });
 }
 
