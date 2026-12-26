@@ -3,96 +3,77 @@ white screen. The app mixes them live, tinting the second with the film."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from common import *
 
-STYLE = {  # wall, wall panel, carpet, step light, fin light, ceiling
-  'C1': dict(wall='#26389c', panel='#3247bd', carpet='#a03324', fin='#cfdcff', step='#ffd9ae', ceil='#12142a'),
-  'C2': dict(wall='#5e1a22', panel='#8a2a2c', carpet='#23202a', fin='#ffd2b0', step='#ffd9ae', ceil='#170f14'),
-  'C3': dict(wall='#3a2270', panel='#523098', carpet='#2c2348', fin='#e7d3ff', step='#ffd9ae', ceil='#151024'),
+STYLE = {  # wall fabric, panel fabric, carpet, wall wash light, ceiling
+  'C1': dict(wall='#2f45b8', panel='#4a62e0', carpet='#b8402e', wash='#dfe8ff', ceil='#2a2f52', drape='#26389c'),
+  'C2': dict(wall='#8a2630', panel='#b63a3c', carpet='#3a3644', wash='#ffe0c4', ceil='#3a2830', drape='#7a1f28'),
+  'C3': dict(wall='#4d2f96', panel='#7048c4', carpet='#463a70', wash='#f0e2ff', ceil='#302650', drape='#40257c'),
 }
 
 def build(h):
-    st = STYLE[h['id']]; d = hall_dims(h); W, L, top = d['W'] / 2, d['L'], d['top']; H = h['height']
-    k = h['id']
-    wall = mat(k+'wall', st['wall'], noise=.12); panel = mat(k+'panel', st['panel'], noise=.12); carpet = mat(k+'carpet', st['carpet'], noise=.3)
-    ceil = mat(k+'ceil', st['ceil']); black = mat('black', '#08080a'); dark = mat('dark', '#1a1a20'); 
-    fin = mat(k+'fin', st['fin'], emit=13); step = mat(k+'step', st['step'], emit=9); down = mat('down', '#ffe6c8', emit=60)
-    metal = mat('metal', '#3a3a42')
-    m = Mesh()
-    R = h['curve']; cz = lambda x: x * x / (2 * R)
-    n = 28; xs = [-W + 2 * W * i / n for i in range(n + 1)]
-    rows = h['rows']; rd = h['rowDepth']
+    st = STYLE[h['id']]; d = hall_dims(h); W, L, top = d['W'] / 2, d['L'], d['top']; H = h['height']; k = h['id']; r_ = random.Random(3)
+    wall = mat('wall', st['wall']); panel = mat('panel', st['panel']); carpet = mat('carpet', st['carpet']); ceil = mat('ceil', st['ceil']); drape = mat('drape', st['drape'])
+    black = mat('black', '#0c0c0f'); dark = mat('dark', '#202026'); metal = mat('metal', '#8b8f96'); brass = mat('brass', '#c49a4e'); cloud = mat('cloud', '#cfc9c0'); wood = mat('wood', '#8a5c3a')
+    wash = mat('wash', st['wash'], emit=34); step = mat('step', '#ffd9ae', emit=14); down = mat('down', '#ffe9cf', emit=190); exit_ = mat('exit', '#46e08a', emit=5); cove = mat('hcove', '#ffd6a6', emit=30)
+    m = Mesh(); R = h['curve']; cz = lambda x: x * x / (2 * R); n = 40; xs = [-W + 2 * W * i / n for i in range(n + 1)]; rows = h['rows']; rd = h['rowDepth']
     front = lambda r: h['firstRow'] + r * rd - .42    # z of the riser in front of row r (before curve)
-    # stepped, gently curved floor
-    for i in range(n):
-        a, b = xs[i], xs[i + 1]
-        z1 = [0, 0] ; 
-        m.poly([(a, 0, front(1) - cz(a)), (b, 0, front(1) - cz(b)), (b, 0, 0), (a, 0, 0)], carpet)
+    for i in range(n):      # stepped, gently curved floor with a metal nosing on every step
+        a, b = xs[i], xs[i + 1]; m.poly([(a, 0, front(1) - cz(a)), (b, 0, front(1) - cz(b)), (b, 0, 0), (a, 0, 0)], carpet)
         for r in range(1, rows):
-            y0, y1 = tier(r - 1), tier(r); za, zb = front(r) - cz(a), front(r) - cz(b)
-            m.poly([(b, y0, zb), (a, y0, za), (a, y1, za), (b, y1, zb)], carpet)
-            last = r == rows - 1
-            ea = L if last else front(r + 1) - cz(a); eb = L if last else front(r + 1) - cz(b)
-            m.poly([(a, y1, ea), (b, y1, eb), (b, y1, zb), (a, y1, za)], carpet)
-    # aisles: half steps and step lights
+            y0, y1 = tier(r - 1), tier(r); za, zb = front(r) - cz(a), front(r) - cz(b); m.poly([(b, y0, zb), (a, y0, za), (a, y1, za), (b, y1, zb)], carpet); m.poly([(b, y1 - .03, zb - .008), (a, y1 - .03, za - .008), (a, y1 + .003, za - .008), (b, y1 + .003, zb - .008)], metal)
+            last = r == rows - 1; ea = L if last else front(r + 1) - cz(a); eb = L if last else front(r + 1) - cz(b); m.poly([(a, y1, ea), (b, y1, eb), (b, y1, zb), (a, y1, za)], carpet)
     xa = -d['seatsW'] / 2; aisles = []
-    for bi, bl in enumerate(h['blocks'][:-1]):
-        xa += bl * h['pitch']; aisles.append((xa, xa + h['aisle'])); xa += h['aisle']
-    for (a, b) in aisles:
+    for bi, bl in enumerate(h['blocks'][:-1]): xa += bl * h['pitch']; aisles.append((xa, xa + h['aisle'])); xa += h['aisle']
+    for (a, b) in aisles:   # aisles: half steps, a light under every edge
         mid = (a + b) / 2
         for r in range(1, rows):
             y0, y1 = tier(r - 1), tier(r); z = front(r) - cz(mid)
-            if y1 - y0 > .2: m.box(a + .06, b - .06, y0, (y0 + y1) / 2, z - .34, z, carpet, 'bk')
-            m.box(a + .1, b - .1, y1 - .045, y1 - .015, z - .02, z, step, 'k')
-    # side walls: raked acoustic panels with slim light fins that climb with the seats
-    npan = 9; 
+            if y1 - y0 > .2: m.box(a + .06, b - .06, y0, (y0 + y1) / 2, z - .34, z, carpet, 'bk'); m.box(a + .1, b - .1, (y0 + y1) / 2 - .035, (y0 + y1) / 2 - .015, z - .36, z - .34, step, 'k')
+            m.box(a + .1, b - .1, y1 - .05, y1 - .025, z - .025, z, step, 'k')
+    # side walls: fabric panels stand off the wall and are lit from behind
+    npan = 9
     for sx in (-1, 1):
-        x = sx * W
-        q = [(x, -.05, 0), (x, -.05, L), (x, H, L), (x, H, 0)]
-        m.poly(q[::-1] if sx < 0 else q, wall)
-        pl = (L - 2.4) / npan
+        x = sx * W; q = [(x, -.05, 0), (x, -.05, L), (x, H, L), (x, H, 0)]; m.poly(q[::-1] if sx < 0 else q, wall); pl = (L - 2.6) / npan
+        def rail(y_, z0, z1, y2):    # sloping hand rail
+            a, b = sorted((x - sx * .30, x - sx * .25)); m.poly([(a, y_ + .04, z0), (a, y2 + .04, z1), (b, y2 + .04, z1), (b, y_ + .04, z0)], brass); m.poly([(a, y_, z0), (a, y2, z1), (a, y2 + .04, z1), (a, y_ + .04, z0)][::(1 if sx > 0 else -1)], brass); m.poly([(b, y_, z0), (b, y2, z1), (b, y2 + .04, z1), (b, y_ + .04, z0)][::(-1 if sx > 0 else 1)], brass)
+        rail(tier(1) + .92, front(1), front(rows - 1), tier(rows - 1) + .92)
         for i in range(npan):
-            z0 = 1.6 + i * pl; zc = z0 + pl / 2
-            fy = 0 if zc < front(1) else tier(min(rows - 1, int((zc - front(0)) / rd)))
-            hi = min(H - .5, fy + 3.1 + 1.5 * (i % 3 == 1) + .6 * (i % 3 == 2)); 
-            x0, x1 = sorted((x, x - sx * .16))
-            m.box(x0, x1, fy + .45, hi, z0 + .1, z0 + pl - .22, panel, 'l' if sx < 0 else 'r')
-            xf0, xf1 = sorted((x, x - sx * .07))
-            m.box(xf0, xf1, fy + .75, hi - .1, z0 + pl - .13, z0 + pl - .07, fin, 'l' if sx < 0 else 'r')
-            if i % 2 == 0 and i > 0:
-                yb = min(H - 1.2, hi + .25); xb0, xb1 = sorted((x - sx * .04, x - sx * .4))
-                m.box(xb0, xb1, yb, yb + .62, zc - .28, zc + .28, black)
-    # front wall, masking, plinth
-    sw, sh = h['screenW'], h['screenW'] / SCREEN_RATIO; sy = h['screenY']
-    m.poly([(-W, 0, 0), (W, 0, 0), (W, H, 0), (-W, H, 0)], black)
-    b = .22
-    for bx in ((-sw/2-b, sw/2+b, sy-b, sy), (-sw/2-b, sw/2+b, sy+sh, sy+sh+b), (-sw/2-b, -sw/2, sy, sy+sh), (sw/2, sw/2+b, sy, sy+sh)):
-        m.box(*bx, .02, .3, black)
-    m.box(-W, W, 0, .5, 0, .55, dark, 'bk')
-    # rear wall with doors on the aisles and the projection window
+            z0 = 1.8 + i * pl; zc = z0 + pl / 2; fy = 0 if zc < front(1) else tier(min(rows - 1, int((zc - front(0)) / rd))); hi = min(H - .55, fy + 3.4 + 1.5 * (i % 3 == 1) + .7 * (i % 3 == 2)); a, b = sorted((x - sx * .10, x - sx * .26))
+            for j in range(3):   # each panel is three upholstered strips
+                za, zb = z0 + .06 + j * (pl - .30) / 3, z0 + .06 + (j + 1) * (pl - .30) / 3 - .025; m.box(a, b, fy + 1.15, hi, za + .02, zb - .02, panel, ''); a2, b2 = sorted((x - sx * .10, x - sx * .245)); m.box(a2, b2, fy + 1.13, hi + .02, za, zb, panel, '')
+            m.box(*sorted((x, x - sx * .06)), fy + 1.2, hi - .05, z0 + pl - .17, z0 + pl - .10, wash, 'l' if sx < 0 else 'r'); m.box(*sorted((x - sx * .02, x - sx * .06)), hi + .05, hi + .09, z0 + .15, z0 + pl - .35, wash, ''); m.box(*sorted((x, x - sx * .05)), fy + .02, fy + .16, z0, z0 + pl, dark, 'l' if sx < 0 else 'r')
+            if i % 2 == 0 and i > 0:     # surround speakers, tilted boxes with a grille and two cones
+                yb = min(H - 1.25, hi + .22); m.box(*sorted((x - sx * .04, x - sx * .40)), yb, yb + .72, zc - .30, zc + .30, black); a, b = x - sx * .405, x - sx * .43
+                for (cy, rr) in ((yb + .24, .17), (yb + .55, .075)):
+                    P = [(a if q_ else b, cy + math.sin(t) * rr * (1 if q_ else .4), zc + math.cos(t) * rr * (1 if q_ else .4)) for q_ in (1, 0) for t in np.arange(0, 6.28, .524)]; nn = len(P) // 2
+                    for t in range(nn): u = (t + 1) % nn; f_ = [P[t], P[u], P[nn + u], P[nn + t]]; m.poly(f_ if sx < 0 else f_[::-1], dark)
+    # screen wall: frame, folds of drape at both sides, a low stage
+    sw, sh = h['screenW'], h['screenW'] / SCREEN_RATIO; sy = h['screenY']; m.poly([(-W, 0, 0), (W, 0, 0), (W, H, 0), (-W, H, 0)], black); b = .16
+    for bx in ((-sw/2-b, sw/2+b, sy-b, sy), (-sw/2-b, sw/2+b, sy+sh, sy+sh+b), (-sw/2-b, -sw/2, sy, sy+sh), (sw/2, sw/2+b, sy, sy+sh)): m.box(*bx, .02, .3, black)
+    for s in (-1, 1):
+        a, b_ = sw / 2 + b, W - .02; nf = max(8, int((b_ - a) / .035)); pts = [(s * (a + (b_ - a) * i / nf), .22 + .11 * math.sin(i * 1.15) + .03 * math.sin(i * 2.7)) for i in range(nf + 1)]
+        for p, q in zip(pts[:-1], pts[1:]): f_ = [(p[0], .55, p[1]), (q[0], .55, q[1]), (q[0], H - .3, q[1]), (p[0], H - .3, p[1])]; m.poly(f_ if s > 0 else f_[::-1], drape)
+    m.box(-W, W, H - .5, H, .02, .55, dark, 'kt'); m.box(-W, W, 0, .55, 0, .95, dark, 'bk'); m.box(-W, W, .55, .57, 0, .97, wood, 'bk'); m.box(-W + .3, W - .3, .44, .47, .95, .965, cove, 'k')
+    # rear wall: doors, projection window, small lit signs
     m.poly([(W, top, L), (-W, top, L), (-W, H, L), (W, H, L)], wall)
     for (a, b_) in aisles:
-        m.box(a - .12, b_ + .12, top, top + 2.35, L - .06, L, metal, 'f'); m.box(a, b_, top, top + 2.25, L - .08, L - .05, black, 'f')
-    m.box(-.7, .7, min(H - .95, top + 2.55), min(H - .45, top + 3.05), L - .1, L, black, 'f')
-    # ceiling: dark, with long recessed slots running to the screen
-    m.poly([(-W, H, 0), (W, H, 0), (W, H, L), (-W, H, L)], ceil)
-    for i in range(5):
-        x = -W * .72 + i * W * .36
-        for j in range(4):
-            z = 3.2 + j * (L - 4.5) / 3.6
-            m.box(x - .05, x + .05, H - .03, H, z, z + (L / 5.5), down, 't')
-    o = m.build('hall_' + k)
-    # light-emitting screen for the second bake only
-    s = Mesh(); s.poly([(-sw/2, sy, .06), (sw/2, sy, .06), (sw/2, sy + sh, .06), (-sw/2, sy + sh, .06)], mat('screen', '#ffffff', emit=2.6)); so = s.build('scr')
+        m.box(a - .12, b_ + .12, top, top + 2.35, L - .06, L, metal, 'f'); 
+        for q0, q1 in ((a, (a + b_) / 2 - .01), ((a + b_) / 2 + .01, b_)): m.box(q0, q1, top, top + 2.25, L - .1, L - .05, wood, 'f'); m.box(q0 + .1, q0 + .13, top + .9, top + 1.3, L - .14, L - .1, brass, 'f')
+        c = (a + b_) / 2; m.box(c - .26, c + .26, top + 2.45, top + 2.63, L - .1, L, exit_, 'f')
+    m.box(-.75, .75, min(H - .95, top + 2.55), min(H - .45, top + 3.05), L - .1, L, black, 'f'); m.box(-.2, .2, min(H - .85, top + 2.65), min(H - .55, top + 2.95), L - .12, L - .1, cove, 'f')
+    # ceiling: floating acoustic boards between lines of light
+    m.poly([(-W, H, 0), (W, H, 0), (W, H, L), (-W, H, L)], ceil); nb = 5; bl = (L - 3.2) / nb
+    for j in range(nb):
+        z0 = 1.8 + j * bl; y = H - .42 + .10 * math.sin(j * 1.3)
+        for i in range(3): x0 = -W + .7 + i * (2 * W - 1.4) / 3; x1 = x0 + (2 * W - 1.4) / 3 - .3; m.box(x0, x1, y, y + .07, z0, z0 + bl - .5, cloud); m.box(x0 + .1, x1 - .1, y + .075, y + .10, z0 + .06, z0 + .10, cove, 'b'); [m.poly([(xx - .11, y - .002, zz - .11), (xx + .11, y - .002, zz - .11), (xx + .11, y - .002, zz + .11), (xx - .11, y - .002, zz + .11)], down) for xx in (x0 + (x1 - x0) * .25, x0 + (x1 - x0) * .75) for zz in (z0 + bl * .42,)]
+    o = m.build(k); s = Mesh(); s.poly([(-sw/2, sy, .06), (sw/2, sy, .06), (sw/2, sy + sh, .06), (-sw/2, sy + sh, .06)], mat('screen', '#ffffff', emit=2.6)); so = s.build('scr')
     # stand-ins so that light and shadow around the seats is right
-    p = Mesh(); fab = mat(k+'fab', {'C1':'#1c2f9e','C2':'#a01c1c','C3':'#4a2a90'}[k])
+    p = Mesh(); fab = mat('fab', {'C1':'#2c49c8','C2':'#c03030','C3':'#6a40c0'}[k])
     for r in range(rows):
         x = -d['seatsW'] / 2
         for bl in h['blocks']:
-            for c in range(bl):
-                xc = x + (c + .5) * h['pitch']; z = h['firstRow'] + r * rd - cz(xc); y = tier(r)
-                p.box(xc - .24, xc + .24, y + .3, y + 1.02, z + .2, z + .34, fab, 'b'); p.box(xc - .24, xc + .24, y + .3, y + .46, z - .1, z + .2, fab, 'k')
+            for c in range(bl): xc = x + (c + .5) * h['pitch']; z = h['firstRow'] + r * rd - cz(xc); y = tier(r); p.box(xc - .24, xc + .24, y + .3, y + 1.02, z + .2, z + .34, fab, 'b'); p.box(xc - .24, xc + .24, y + .3, y + .46, z - .1, z + .2, fab, 'k')
             x += bl * h['pitch'] + h['aisle']
-    po = p.build('proxies')
-    return o, so, po
+    return o, so, p.build('proxies')
 
 def emit(on, names):
     for m in bpy.data.materials:
@@ -102,18 +83,15 @@ def emit(on, names):
             e.inputs[1].default_value = e['base'] if on else 0
 
 if __name__ == '__main__':
-    quick = '--quick' in sys.argv; ids = [a for a in sys.argv if a in STYLE] or list(STYLE)
-    size, spp = (512, 24) if quick else (1536, 40)
+    quick = '--quick' in sys.argv; ids = [a for a in sys.argv if a in STYLE] or list(STYLE); LIGHTS = ['wash', 'step', 'down', 'exit', 'hcove']
     for h in HALLS:
         if h['id'] not in ids: continue
-        reset(); o, so, po = build(h); d = hall_dims(h); unwrap(o)
-        LIGHTS = ['fin', 'step', 'down']
+        reset(); o, so, po = build(h); d = hall_dims(h); print(h['id'], len(o.data.polygons), 'faces', flush=True)
         if quick:
-            so.hide_render = False
-            preview(f"{TMP}/{h['id']}_a.png", (0, d['top'] + 3.2, d['L'] - .6), (0, 1.5, 3), 70)
-            emit(False, LIGHTS); preview(f"{TMP}/{h['id']}_b.png", (d['W']*.3, 3.4, 1.4), (-1, 2.5, d['L']), 80); continue
-        so.hide_render = True
-        a = bake(o, size, spp, h['id'] + '_house'); save(a, h['id'] + '_house', exposure=1.25, out=None)
-        so.hide_render = False; emit(False, LIGHTS)
-        a = bake(o, size, spp, h['id'] + '_film'); save(a, h['id'] + '_film', exposure=1.6, out=1024)
-        export([o], h['id']); print('DONE', h['id'], d, flush=True)
+            so.hide_render = True; preview(f"{TMP}/{h['id']}_a.png", (0, d['top'] + 2.2, d['L'] - .8), (0, 1.9, 3), 72, 900, 600, 24); so.hide_render = False
+            emit(False, LIGHTS); preview(f"{TMP}/{h['id']}_b.png", (d['W']*.3, 3.4, 1.6), (-1, 2.5, d['L']), 80, 900, 600, 24); continue
+        unwrap(o)
+        if '--geo' not in sys.argv:
+            so.hide_render = True; save(bake(o, 1536, 40, h['id'] + '_house'), h['id'] + '_house', span=8.)
+            so.hide_render = False; emit(False, LIGHTS); save(bake(o, 1024, 40, h['id'] + '_film'), h['id'] + '_film', span=2.)
+        export([o], h['id']); print('DONE', h['id'], flush=True)

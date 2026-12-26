@@ -28,15 +28,20 @@ It carries a test signature. Google Play needs your own key, which must never be
 | Path | What |
 |---|---|
 | `shared/halls.json` | Seat layout. Read by Blender, the app and the server, so all three always agree. |
-| `blender/` | The building, halls, seats, people and screen loops, with their light bakes (`pip install bpy`). |
-| `src/three/` | `stage` cameras and split view, `hall` seats and audience, `film` projector, `city` dusk Addis, `shaders` light mixing. |
+| `blender/` | Everything seen in 3D (`pip install bpy`). `mall`, `halls`: rooms and their light. `seat`, `people`, `vehicles`, `trees`: models. `town`: streets and buildings from map data. `textures`: scanned surfaces. `film*`: screen loops. |
+| `src/three/` | `stage` cameras and split view, `hall` seats and audience, `film` projector, `town` the real neighbourhood, `surface` materials, `shaders` light. |
 | `src/app.ts` | Every screen and the flow between them. |
 | `src/lib/` | Layout, view scoring, Ethiopian time, programme, booking client. |
 | `server/` | Holds, bookings and the rule that a seat is sold once. |
 
 ## Before opening it to the public
 
-- **Seat plan and prices** are placeholders, see `docs/design-brief.md`. Edit `shared/halls.json`, then run `python3 blender/halls.py`, and `PRICE` in `src/lib/programme.ts`.
+- **Seat plan and prices** are placeholders, see `docs/design-brief.md`. Edit `shared/halls.json`, then run `python3 blender/halls.py` and `python3 blender/pack.py`, and `PRICE` in `src/lib/programme.ts`.
 - **Host the server** and build with `VITE_API_URL`. Without it, tickets say "Preview ticket".
 - **Payment** is at the counter. Telebirr or CBE Birr needs the cinema's merchant account; bookings already carry a `status`.
 - **Trailers:** put a licensed `film-<id>.webm` (2.39:1) in `public/assets/`. The loops there now are original scenes, not studio footage.
+
+## Credits
+
+Map data © OpenStreetMap contributors, and Overture Maps with Google and Microsoft building outlines, under the Open Database License.
+Surfaces from Poly Haven and people from MakeHuman, both CC0. Type: Archivo and Noto Sans Ethiopic, SIL Open Font License.

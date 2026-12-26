@@ -61,12 +61,14 @@ def mat(name, col='#808080', emit=0, noise=0):
 
 class Mesh:
     """Tiny polygon builder with a material per face."""
-    def __init__(s): s.v = []; s.f = []; s.fm = []; s.mats = []
+    def __init__(s): s.v = []; s.f = []; s.fm = []; s.mats = []; s.uv = []
     def mi(s, m):
         if m not in s.mats: s.mats.append(m)
         return s.mats.index(m)
     def poly(s, pts, m):
         b = len(s.v); s.v += [V(*p) for p in pts]; s.f.append(list(range(b, b + len(pts)))); s.fm.append(s.mi(m))
+        a, c, d = pts[0], pts[1], pts[2]; e, g = [c[i] - a[i] for i in range(3)], [d[i] - a[i] for i in range(3)]; n = [abs(e[1]*g[2]-e[2]*g[1]), abs(e[2]*g[0]-e[0]*g[2]), abs(e[0]*g[1]-e[1]*g[0])]; k = n.index(max(n))
+        s.uv += [(p[2], p[1]) if k == 0 else (p[0], p[2]) if k == 1 else (p[0], p[1]) for p in pts]   # surface patterns are laid in metres
     def box(s, x0, x1, y0, y1, z0, z1, m, skip=''):
         # skip: any of l r b t k f (left right bottom top back front)
         P = lambda a, b, c: (a, b, c)
@@ -85,7 +87,7 @@ class Mesh:
     def build(s, name):
         me = bpy.data.meshes.new(name); me.from_pydata(s.v, [], s.f)
         for m in s.mats: me.materials.append(m)
-        me.polygons.foreach_set('material_index', s.fm); me.update()
+        me.polygons.foreach_set('material_index', s.fm); t = me.uv_layers.new(name='tile'); t.data.foreach_set('uv', [q for p in s.uv for q in p]); me.update()
         o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); return o
 
 def only(o):
@@ -93,7 +95,7 @@ def only(o):
 
 def unwrap(o, margin=.0015, angle=66):
     only(o)
-    if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
+    l = o.data.uv_layers.new(name='light'); o.data.uv_layers.active = l; l.active_render = True
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin, area_weight=0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.uv.select_all(action='SELECT')
@@ -113,7 +115,7 @@ def bake(o, size, samples, name):
     only(o)
     s.render.bake.margin = max(4, size // 256)
     s.render.bake.margin_type = 'EXTEND'
-    bpy.ops.object.bake(type='COMBINED')
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'})   # light alone: surfaces keep their own sharp textures
     a = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a)
     a = a.reshape(size, size, 4)[::-1, :, :3].copy()
     np.save(os.path.join(TMP, name + '.npy'), a)
@@ -134,28 +136,25 @@ def oidn(a):
     if c: raise RuntimeError(e.value)
     return out
 
-def save(a, name, exposure=1., out=None, denoise=True, q=88):
-    """Edge-preserving denoise in sqrt space, then sRGB webp."""
+def save(a, name, span=4., out=None, q=90):
+    """Light map: value / span, sRGB encoded webp. The app multiplies the span back in."""
     if a is None: return
     import cv2
-    a = np.nan_to_num(a) * exposure
-    if denoise: a = oidn(a)
-    a = np.clip(a, 0, 1)
+    a = oidn(np.nan_to_num(a)); print(name, 'light p50 %.2f p95 %.2f p99.5 %.2f' % tuple(np.percentile(a.max(2), (50, 95, 99.5))), flush=True); a = np.clip(a / span, 0, 1)
     c = np.where(a <= .0031308, a * 12.92, 1.055 * np.power(np.maximum(a, 1e-6), 1 / 2.4) - .055)
+    if out and out != c.shape[0]: c = cv2.resize(c.astype(np.float32), (out, out), interpolation=cv2.INTER_AREA)
     im = (c * 255 + .5 + (np.random.rand(*c.shape) - .5) * .9).clip(0, 255).astype(np.uint8)
-    if out and out != im.shape[0]: im = cv2.resize(im, (out, out), interpolation=cv2.INTER_AREA)
     cv2.imwrite(os.path.join(OUT, name + '.webp'), im[:, :, ::-1], [cv2.IMWRITE_WEBP_QUALITY, q])
 
-def export(objs, name, colors=False):
+def export(objs, name, colors=False, uv=True):
+    """Surfaces keep only the name of their material; the app knows what each one is made of."""
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
         o.select_set(True)
-        if not colors:
-            m = bpy.data.materials.get('export') or bpy.data.materials.new('export')
-            o.data.materials.clear(); o.data.materials.append(m)
-            o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
+        for i, m in enumerate(o.data.materials):
+            if m and not m.name.startswith('x:'): o.data.materials[i] = bpy.data.materials.get('x:' + m.name) or bpy.data.materials.new('x:' + m.name)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.glb'), use_selection=True, export_yup=True,
-        export_apply=True, export_materials='NONE', export_normals=True, export_texcoords=not colors,
+        export_apply=True, export_materials='EXPORT', export_image_format='NONE', export_normals=True, export_texcoords=uv,
         export_vertex_color='ACTIVE' if colors else 'NONE', export_all_vertex_colors=False, export_animations=False)
 
 def preview(path, eye, look, fov=50, w=900, h=600, samples=48):

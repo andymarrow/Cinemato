@@ -50,6 +50,24 @@ Camera moves ease in and out, 1.2 to 5 s. Panels, buttons and the lens move on s
 With reduced motion on, cameras arrive at once and nothing drifts.
 
 ## Light
-Each hall has two bakes from Blender: house lights, and a pure white screen. The app mixes them every frame and tints the second
-with the film's current colours, so a green scene turns the walls green. It costs two texture reads, which is what keeps it smooth on phones.
-If a phone still struggles, the app lowers sharpness before smoothness.
+Nothing in the building is a flat picture. Blender works out how light travels (sky, shop lamps, hall lamps, a white screen) and
+saves only that light; the app adds the surface on top, from scanned stone, asphalt, cloth, wood and plaster. So edges stay crisp up close, and
+polished floors, glass and car paint mirror the real street around them.
+
+Each hall has two light sheets: house lights, and a pure white screen. The app mixes them every frame and colours the second with the
+film's current picture, so a green scene turns the walls green. Seats and people are lit one pixel at a time by the same picture.
+House light is generous: a hall must look like a room you want to sit in, and stay readable when the film runs.
+If a phone struggles, the app lowers sharpness before smoothness.
+
+## The real neighbourhood
+| Source | What it gave |
+|---|---|
+| [OpenStreetMap](https://www.openstreetmap.org/node/5081538522) (ODbL) | Where the mall stands, Fikre Mariam Aba Techan Street, lanes, the light rail in the median and its two Gurd Sholla stops |
+| [Overture Maps](https://overturemaps.org) with Google Open Buildings and Microsoft footprints (ODbL) | The mall's own outline, 77.5 m wide, and about 4,900 neighbours |
+| [Terrain tiles](https://registry.opendata.aws/terrain-tiles/) | The true skyline, Entoto included |
+| Wikimedia Commons photographs | The white and green trams |
+
+**Estimated:** open data has no heights here, so floors of the neighbours are guessed from their size and place, and the look of their fronts is invented.
+
+## Made with (all CC0)
+[Poly Haven](https://polyhaven.com) scanned surfaces and leaves. [MakeHuman](http://www.makehumancommunity.org) people, dressed without logos.

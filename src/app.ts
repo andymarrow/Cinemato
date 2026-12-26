@@ -77,7 +77,7 @@ export class App {
   // ---- the street --------------------------------------------------------
   vStreet() {
     const first = !this.arrived; this.arrived = true; const n = this.nextShow(); const tm = n && timeLabel(n.time, lang);
-    return el('main', {}, this.top({ tools: true }), el('section', { class: 'slab door' + (first ? ' late' : '') }, n && tm && el('p', {}, el('span', {}, el('small', {}, t().next), FILMS.find((f) => f.id === n.film)!.title), el('b', {}, lang === 'am' ? `${tm.part} ${tm.clock}` : `${tm.clock} ${tm.part}`)), el('button', { class: 'cta', onclick: () => { wake(); this.sensors(); fx.whoosh(); this.toProgramme(); } }, t().enter)));
+    return el('main', {}, this.top({ tools: true }), el('section', { class: 'slab door' + (first ? ' late' : '') }, n && tm && el('p', {}, el('span', {}, el('small', {}, t().next), FILMS.find((f) => f.id === n.film)!.title), el('b', {}, lang === 'am' ? `${tm.part} ${tm.clock}` : `${tm.clock} ${tm.part}`)), el('button', { class: 'cta', onclick: () => { wake(); this.sensors(); fx.whoosh(); this.toProgramme(); } }, t().enter)), el('a', { class: 'credit' + (first ? ' late' : ''), href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'));
   }
   private arrived = false;
   nextShow() { return showsOn(this.day).filter((s) => isOpen(s)).sort((a, b) => a.time.localeCompare(b.time))[0]; }
@@ -88,7 +88,7 @@ export class App {
   /** Halls showing this film wake up, the others rest; the camera leans towards the next showing. */
   lightHalls() {
     const s = showsOn(this.day).filter((x) => x.film === this.film.id); const next = s.find((x) => isOpen(x)) ?? s[0]; this.stage.projector.show(this.film.id); this.stage.hue(this.film.tint); this.gain(1);
-    this.stage.halls.forEach((h, id) => { const on = s.some((x) => x.hall === id); h.onTo = on ? 1 : 0; h.houseTo = on ? 0.62 : 0.16; }); this.stage.overview(next?.hall ?? null);
+    this.stage.halls.forEach((h, id) => { const on = s.some((x) => x.hall === id); h.onTo = on ? 1 : 0; h.houseTo = on ? 0.95 : 0.34; }); this.stage.overview(next?.hall ?? null);
     for (const id of new Set(s.map((x) => x.hall))) { const n = s.find((x) => x.hall === id && isOpen(x)); if (n) desk.taken(n).then((k) => { if (this.screen === 'programme') this.stage.halls.get(id)!.setAudience(k, n.id); }).catch(() => {}); }
   }
   private gain(v: number) { this.gainTo = v; } private gainTo = 1;
@@ -118,7 +118,7 @@ export class App {
     if (this.busy) return; this.busy = true; wake(); fx.whoosh();
     try { this.taken = await desk.taken(show); } catch (e) { this.toast(e instanceof Offline ? t().offline : t().failed); return; } finally { this.busy = false; }
     this.show = show; const h = hallOf(show.hall); const m = this.stage.halls.get(show.hall as HallId)!; m.setAudience(this.taken, show.id); this.party = Math.min(this.party, MAX_PARTY); this.seats = pickBlock(h, this.taken, this.party); if (!this.seats.length) { this.party = 1; this.seats = pickBlock(h, this.taken, 1); }
-    this.focus = this.seats[Math.floor(this.seats.length / 2)]; this.stage.halls.forEach((x) => { x.onTo = x === m ? 1 : 0; x.houseTo = x === m ? 0.7 : 0.1; }); this.go('seats'); room(0.45);
+    this.focus = this.seats[Math.floor(this.seats.length / 2)]; this.stage.halls.forEach((x) => { x.onTo = x === m ? 1 : 0; x.houseTo = x === m ? 1 : 0.3; }); this.go('seats'); room(0.45);
     this.stage.intoHall(show.hall); m.select(this.seats.map((s) => s.id)); if (this.focus) this.stage.watch(this.focus, true); this.syncSeats();
     const w = this.ui.querySelector<HTMLElement>('.eye')!; setTimeout(() => { if (this.screen !== 'seats') return; const r = this.box(w); this.stage.openWindow(r, { x: r.x + r.w * 0.32, y: r.y + r.h * 0.32, w: r.w * 0.36, h: r.h * 0.36, r: r.r }, 0.8); fx.seat(); }, this.stage.reduced ? 0 : 1250);
   }
@@ -166,10 +166,10 @@ export class App {
 
   // ---- sitting down: lights go down, the film starts ----------------------
   toSit() {
-    const first = this.screen === 'seats'; const m = this.stage.halls.get(this.show!.hall)!; this.stage.centreView(); if (first) this.stage.openWindow({ x: 0, y: 0, w: innerWidth, h: innerHeight, r: 0 }, undefined, 0.95); this.go('sit'); this.syncSeats(); m.houseTo = 0.02; this.gain(1.5); room(first ? 0.75 : 1);
+    const first = this.screen === 'seats'; const m = this.stage.halls.get(this.show!.hall)!; this.stage.centreView(); if (first) this.stage.openWindow({ x: 0, y: 0, w: innerWidth, h: innerHeight, r: 0 }, undefined, 0.95); this.go('sit'); this.syncSeats(); m.houseTo = 0.17; this.gain(1.5); room(first ? 0.75 : 1);
     if (first) { fx.seat(); setTimeout(() => { if (this.screen === 'sit') this.stage.projector.countdown(); }, this.stage.reduced ? 0 : 900); }
   }
-  stand() { const m = this.stage.halls.get(this.show!.hall)!; this.stage.projector.skip(); this.stage.centreView(); m.houseTo = 0.7; this.gain(1); room(0.45); const from = this.stage.windowRect(); this.go('seats'); this.ui.querySelector('.viewbox')!.classList.add('quick'); const r = this.box(this.ui.querySelector<HTMLElement>('.eye')!); this.stage.openWindow(r, from, 0.7); }
+  stand() { const m = this.stage.halls.get(this.show!.hall)!; this.stage.projector.skip(); this.stage.centreView(); m.houseTo = 1; this.gain(1); room(0.45); const from = this.stage.windowRect(); this.go('seats'); this.ui.querySelector('.viewbox')!.classList.add('quick'); const r = this.box(this.ui.querySelector<HTMLElement>('.eye')!); this.stage.openWindow(r, from, 0.7); }
   vSit() {
     const L = t(); const look = el('div', { class: 'field' }); const pts = new Map<number, { x: number; y: number }>(); let pin = 0;
     look.addEventListener('pointerdown', (e) => { look.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = Math.hypot(a.x - b.x, a.y - b.y); } });
@@ -184,7 +184,7 @@ export class App {
   async toDetails() {
     if (this.busy || !this.show) return; this.busy = true;
     try { await desk.hold(this.show, this.seats.map((s) => s.id)); } catch (e) { this.busy = false; return this.lost(e); } this.busy = false;
-    const m = this.stage.halls.get(this.show.hall)!; if (this.screen === 'seats') { m.houseTo = 0.02; this.gain(1.5); } this.stage.projector.skip(); this.stage.centreView(); room(0.6); this.go('details');
+    const m = this.stage.halls.get(this.show.hall)!; if (this.screen === 'seats') { m.houseTo = 0.17; this.gain(1.5); } this.stage.projector.skip(); this.stage.centreView(); room(0.6); this.go('details');
   }
   /** Somebody else was faster: say so, and offer the nearest seats straight away. */
   private async lost(e: unknown) {
@@ -205,7 +205,7 @@ export class App {
   // ---- the ticket: what you were looking at becomes the picture on it -----
   async printed(b: Booking) {
     b.view = this.stage.snapshot(); keep(b); this.ticket = b; b.seats.forEach((s) => this.taken.add(s)); fx.yes(); this.go('ticket'); const v = this.ui.firstElementChild!; const card = v.querySelector<HTMLElement>('.card')!; card.classList.add('blank-top');
-    const r = this.box(v.querySelector<HTMLElement>('.shot')!); const m = this.stage.halls.get(b.show.hall)!; m.houseTo = 0.14; this.gain(1); room(0.25); this.stage.openWindow(r, undefined, 0.9); await wait(this.stage.reduced ? 0 : 620); fx.print(); card.classList.add('print'); await wait(this.stage.reduced ? 0 : 420); card.classList.remove('blank-top'); await wait(60); this.stage.window.show = false;
+    const r = this.box(v.querySelector<HTMLElement>('.shot')!); const m = this.stage.halls.get(b.show.hall)!; m.houseTo = 0.3; this.gain(1); room(0.25); this.stage.openWindow(r, undefined, 0.9); await wait(this.stage.reduced ? 0 : 620); fx.print(); card.classList.add('print'); await wait(this.stage.reduced ? 0 : 420); card.classList.remove('blank-top'); await wait(60); this.stage.window.show = false;
   }
   openTicket(b: Booking) { this.ticket = b; const m = this.stage.halls.get(b.show.hall)!; this.film = FILMS.find((f) => f.id === b.show.film)!; this.stage.projector.show(b.show.film); this.stage.hue(this.film.tint); this.stage.window.show = false; this.go('ticket'); this.ui.querySelector('.card')!.classList.add('print', 'fast'); if (m) { this.stage.halls.forEach((h) => (h.onTo = h === m ? 1 : 0)); m.houseTo = 0.14; } }
   vTicket() {

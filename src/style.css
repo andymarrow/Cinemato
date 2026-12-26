@@ -1,7 +1,7 @@
 /* The cinema fills the display; everything you touch is glass laid over it.
    Glass is for controls only. The ticket stays paper, because it is a thing. */
 :root { --paper: #f6f3ee; --ink: #14131a; --red: #d6301b; --night: #0d0c11; --soft: rgb(255 255 255 / .7); --line: rgb(255 255 255 / .16);
-  --pad: 18px; --gap: 10px; --r: 34px; --tint: rgb(42 38 58 / .54); --frost: blur(26px) saturate(1.8) brightness(1.12); --cell: rgb(255 255 255 / .1);
+  --pad: 18px; --gap: 10px; --r: 34px; --tint: rgb(36 32 52 / .72); --frost: blur(26px) saturate(1.8) brightness(1.12); --cell: rgb(255 255 255 / .1);
   --st: max(env(safe-area-inset-top, 0px), 12px); --sb: max(calc(env(safe-area-inset-bottom, 0px) - 8px), 10px); --out: cubic-bezier(.16, 1, .3, 1); --in: cubic-bezier(.6, 0, .9, .4); --spring: cubic-bezier(.25, 1.25, .4, 1);
   font-family: 'Archivo Variable', 'Noto Sans Ethiopic Variable', system-ui, sans-serif; font-synthesis: none; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 @supports (transition-timing-function: linear(0, 1)) { :root { --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.3%, 1.067 22.4%, 1.082 25.2%, 1.073 28.9%, 1.013 39.5%, .995 45.7%, .993 53%, 1.001 71%, 1); } }
@@ -120,3 +120,6 @@ html[lang=am] .cta { font-size: 17px; }
 .lite { --frost: none; --tint: rgb(24 21 34 / .93); } .lite .bent { backdrop-filter: none; background: rgb(40 36 54 / .86); } .lite .thumb.bent { background: rgb(255 255 255 / .2); }
 @media (prefers-reduced-transparency: reduce) { :root { --frost: none; --tint: #181522; } .orb, .pill { background: #28243a; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; } }
+
+.credit { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); font-size: 11px; line-height: 1; padding: 10px 4px; color: #fff; opacity: .78; text-decoration: none; text-shadow: 0 0 3px rgb(20 16 34 / .9), 0 1px 2px rgb(20 16 34 / .8); pointer-events: auto; }
+@media (max-aspect-ratio: 105/100) { .credit { right: auto; left: var(--gap); bottom: auto; top: calc(var(--st) + 8px); } }
