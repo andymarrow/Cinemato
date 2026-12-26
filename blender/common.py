@@ -67,10 +67,10 @@ class Mesh:
     def mi(s, m):
         if m not in s.mats: s.mats.append(m)
         return s.mats.index(m)
-    def poly(s, pts, m):
+    def poly(s, pts, m, uv=None):
         b = len(s.v); s.v += [V(*p) for p in pts]; s.f.append(list(range(b, b + len(pts)))); s.fm.append(s.mi(m))
         a, c, d = pts[0], pts[1], pts[2]; e, g = [c[i] - a[i] for i in range(3)], [d[i] - a[i] for i in range(3)]; n = [abs(e[1]*g[2]-e[2]*g[1]), abs(e[2]*g[0]-e[0]*g[2]), abs(e[0]*g[1]-e[1]*g[0])]; k = n.index(max(n))
-        s.uv += [(p[2], p[1]) if k == 0 else (p[0], p[2]) if k == 1 else (p[0], p[1]) for p in pts]   # surface patterns are laid in metres
+        s.uv += uv or [(p[2], p[1]) if k == 0 else (p[0], p[2]) if k == 1 else (p[0], p[1]) for p in pts]   # surface patterns are laid in metres
     def box(s, x0, x1, y0, y1, z0, z1, m, skip=''):
         # skip: any of l r b t k f (left right bottom top back front)
         P = lambda a, b, c: (a, b, c)
@@ -180,3 +180,7 @@ def hall_dims(h):
     seats = sum(h['blocks']); w = seats * h['pitch'] + (len(h['blocks']) - 1) * h['aisle']
     L = h['firstRow'] + (h['rows'] - 1) * h['rowDepth'] + .75 + h['rearWalk']
     return dict(seatsW=w, W=w + 1.5, L=L, top=tier(h['rows'] - 1, h))
+def lamps(h):
+    """Downlights in the ceiling: columns, rows. Must match lamps() in src/three/inside.ts, which mirrors them in polished things."""
+    d = hall_dims(h); n = max(2, round((d['L'] - 3.6) / 3.3)); c = 2 if d['W'] < 9 else 4 if d['W'] < 20 else 6
+    return [(-d['W'] / 2 + (i + .5) * d['W'] / c) for i in range(c)], [2.6 + (j + .5) * (d['L'] - 3.6) / n for j in range(n)]

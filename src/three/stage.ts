@@ -6,12 +6,14 @@ import { light, TONE } from './shaders';
 import { clearSurfaces, surface, type Kit, type Opt } from './surface';
 import { Projector } from './film';
 import { HallModel, FAR, NEAR } from './hall';
+import { clearInside, relief } from './inside';
+import { lounge } from './lounge';
 import { screen, sides, town, glass, type Place, type TownMap } from './town';
 import { City } from './city';
 import { CINEMAS, LOBBY_Z, EYE, aisleTo, cinemaOf, dims, type Cinema, type CinemaId, type Hall, type HallId, type Seat } from '../lib/layout';
 
 type Meshes = THREE.Mesh[];
-type Files = { c: Cinema; mall: Meshes; T: Record<string, THREE.Texture>; bin: Int16Array; map: TownMap; place: Place; H: { h: Hall; geo: Meshes; house: THREE.Texture; film: THREE.Texture }[] };
+type Files = { c: Cinema; mall: Meshes; T: Record<string, THREE.Texture>; bin: Int16Array; map: TownMap; place: Place; H: { h: Hall; geo: Meshes; house: THREE.Texture; film: THREE.Texture; felt: THREE.Texture }[] };
 export interface Rect { x: number; y: number; w: number; h: number; r?: number }
 interface Pose { p: THREE.Vector3; t: THREE.Vector3; fov: number }
 const OUT = 3; // everything outside the seat you are sitting in
@@ -62,12 +64,12 @@ export class Stage {
 
   /** What every cinema uses, and the city. */
   async load(films: string[], base: string, progress: (f: number) => void) {
-    this.base = base; const SCANS = ['pavers', 'asphalt', 'tiles', 'plaster', 'carpet', 'velvet', 'wood', 'concrete']; let n = 0, total = 0; const T = <X>(p: Promise<X>) => { total++; return p.then((x) => { progress(Math.min(1, ++n / total)); return x; }); };
+    this.base = base; const DETAIL = ['cloth', 'linen', 'pile', 'leather', 'wool', 'velvet', 'tile', 'brush', 'grille']; const SCANS = ['pavers', 'asphalt', 'tiles', 'plaster', 'carpet', 'velvet', 'wood', 'concrete']; let n = 0, total = 0; const T = <X>(p: Promise<X>) => { total++; return p.then((x) => { progress(Math.min(1, ++n / total)); return x; }); };
     const { tex, model, file } = this; const one = (l: Meshes) => Object.fromEntries(l.map((m) => [m.userData.of as string, m.geometry])), buf = (x: string) => T(file(x).then((r) => r.arrayBuffer()));
-    const [props, cars, trees, people, carsFar, peopleFar, scans, faces, carTex, leaf, S, land, blocks, roads, ground, fronts, near] = await Promise.all([...(['props', 'vehicles', 'trees', 'people', 'vehicles_far', 'people_far'].map((x) => T(model(x)))) as [Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>],
-      Promise.all(SCANS.map(async (x) => [x, await T(tex('t-' + x, { tile: true })), await T(tex('n-' + x, { tile: true, data: true }))] as const)), Promise.all([0, 1, 2, 3, 4, 5].map((i) => T(tex('person-' + i)))), Promise.all([T(tex('vehicles')), T(tex('vehicles_m', { data: true })), T(tex('vehicles_e'))]), T(tex('foliage')), Promise.all(films.map((f) => T(tex('film-' + f, { flip: true })))),
-      buf('city/land.bin'), buf('city/blocks.bin'), buf('city/roads.bin'), T(tex('city/ground')), Promise.all(CINEMAS.map((c) => T(tex(c.id + '/front', { flip: true })))), Promise.all(CINEMAS.map((c) => T(tex('city/' + c.id))))] as const);
-    const kit = this.kit; for (const [x, a, b] of scans) { kit.tex['t-' + x] = a; kit.tex['n-' + x] = b; }
+    const [props, cars, trees, people, carsFar, peopleFar, scans, faces, carTex, leaf, S, land, blocks, roads, ground, fronts, near, signs, boards, ...fine] = await Promise.all([...(['props', 'vehicles', 'trees', 'people', 'vehicles_far', 'people_far'].map((x) => T(model(x)))) as [Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>, Promise<Meshes>],
+      Promise.all(SCANS.map(async (x) => [x, await T(tex('t-' + x, { tile: true })), await T(tex('n-' + x, { tile: true, data: true }))] as const)), Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => T(tex('person-' + i)))), Promise.all([T(tex('vehicles')), T(tex('vehicles_m', { data: true })), T(tex('vehicles_e'))]), T(tex('foliage')), Promise.all(films.map((f) => T(tex('film-' + f, { flip: true })))),
+      buf('city/land.bin'), buf('city/blocks.bin'), buf('city/roads.bin'), T(tex('city/ground')), Promise.all(CINEMAS.map((c) => T(tex(c.id + '/front', { flip: true })))), Promise.all(CINEMAS.map((c) => T(tex('city/' + c.id)))), T(tex('signs', { data: true, uv1: true })), T(tex('boards')), ...DETAIL.map((x) => T(tex('d-' + x, { data: true })))] as const);
+    const kit = this.kit; for (const [x, a, b] of scans) { kit.tex['t-' + x] = a; kit.tex['n-' + x] = b; } signs.channel = 0; signs.anisotropy = 8; kit.tex.signs = signs; kit.tex.boards = boards; DETAIL.forEach((x, i) => (kit.tex['d-' + x] = relief(this.renderer, fine[i], this.small ? 4 : 8)));
     this.projector = new Projector(Object.fromEntries(films.map((f, i) => [f, S[i]]))); const pm = new THREE.PMREMGenerator(this.renderer); kit.soft.value = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
     this.shared = { cars: one(cars), carsFar: one(carsFar), people: one(people), peopleFar: one(peopleFar), trees: one(trees), carTex, leaf, faces, props: { ...one(props), ...one(people) } };
     this.cube = new THREE.WebGLCubeRenderTarget(this.small ? 256 : 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); ground.anisotropy = 8; near.forEach((x) => (x.anisotropy = 8)); this.city = new City({ ground, land, blocks, roads, fronts, near }, this.modest);
@@ -75,8 +77,8 @@ export class Stage {
   private far = new Map<CinemaId, number>(); private hear = new Map<CinemaId, (f: number) => void>();
   /** Fetches a cinema ahead of time. */
   fetch(id: CinemaId, progress?: (f: number) => void): Promise<Files> {
-    if (progress) { this.hear.set(id, progress); progress(this.far.get(id) ?? 0); } const had = this.coming.get(id); if (had) return had; this.far.set(id, 0); const c = cinemaOf(id), d = id + '/', { tex, model, file } = this; let n = 0; const names = ['mall', 'site', 'lid', 'lobby', 'town', ...(id === 'century' ? ['tower', 'lid_sign'] : [])], total = names.length + 4 + c.halls.length * 3; const t = <X>(p: Promise<X>) => p.then((x) => { const k = ++n / total; this.far.set(id, k); this.hear.get(id)?.(k); return x; });
-    const job = Promise.all([t(model(d + 'mall')), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town' })))), t(file(d + 'town.bin').then((r) => r.arrayBuffer())), t(file(d + 'town.json').then((r) => r.json())), t(file(d + 'place.json').then((r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true }))]); return { h, geo, house, film }; }))])
+    if (progress) { this.hear.set(id, progress); progress(this.far.get(id) ?? 0); } const had = this.coming.get(id); if (had) return had; this.far.set(id, 0); const c = cinemaOf(id), d = id + '/', { tex, model, file } = this; let n = 0; const names = ['mall', 'site', 'lid', 'lounge', 'town', ...(id === 'century' ? ['tower', 'lid_sign'] : [])], total = names.length + 5 + c.halls.length * 4; const t = <X>(p: Promise<X>) => p.then((x) => { const k = ++n / total; this.far.set(id, k); this.hear.get(id)?.(k); return x; });
+    const job = Promise.all([Promise.all([t(model(d + 'mall')), t(model(d + 'lounge'))]).then(([a, b]) => [...a, ...b]), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town' })))), t(file(d + 'town.bin').then((r) => r.arrayBuffer())), t(file(d + 'town.json').then((r) => r.json())), t(file(d + 'place.json').then((r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film, felt] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true })), t(tex(d + h.id + '_felt', { data: true }))]); felt.generateMipmaps = false; felt.minFilter = THREE.LinearFilter; return { h, geo, house, film, felt }; }))])
       .then(([mall, T, bin, map, place, H]) => ({ c, mall, T: Object.fromEntries(names.map((x, i) => [x, T[i]])), bin: new Int16Array(bin), map, place, H }));
     this.coming.set(id, job); job.catch(() => this.coming.delete(id)).finally(() => this.hear.delete(id)); for (const k of this.coming.keys()) if (this.coming.size > 2 && k !== id && k !== this.built?.c.id) this.coming.delete(k); return job;
   }
@@ -86,7 +88,7 @@ export class Stage {
   }
   private leave() {
     const old = this.built; if (!old) return; this.clearRoute(); this.window.show = false; this.halls.forEach((h) => { this.scene.remove(h.group); h.dispose(); }); this.halls.clear(); this.hall = undefined;
-    this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearSurfaces(); [...Object.values(old.T), ...old.H.flatMap((x) => [x.house, x.film])].forEach((t) => t.dispose()); this.street0?.dispose(); this.coming.delete(old.c.id); this.built = undefined;
+    this.scene.remove(this.outside); this.outside.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); [o.material].flat().forEach((m) => (m as THREE.Material).dispose()); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); clearSurfaces(); clearInside(); [...Object.values(old.T), ...old.H.flatMap((x) => [x.house, x.film, x.felt])].forEach((t) => t.dispose()); this.street0?.dispose(); this.coming.delete(old.c.id); this.built = undefined;
     this.outside = new THREE.Group(); this.lid = new THREE.Group(); this.lobby = new THREE.Group(); this.rings = []; this.words = []; this.signT = -10; this.lidT = this.lidTo = 0; this.fade.value = 1; light.uSign.value = 0;
   }
   private build({ c, mall, T, bin, map, place, H }: Files) {
@@ -98,12 +100,13 @@ export class Stage {
     const lamp = (col: string, fade: THREE.IUniform) => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(col) }, on: { value: 0 }, uFade: fade }, vertexShader: 'varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform vec3 c; uniform float on, uFade; varying vec3 n; ${TONE} void main(){ if (hash(floor(gl_FragCoord.xy)) > uFade) discard; float f = .5 + .5*smoothstep(.2, .95, n.z); gl_FragColor = vec4(tone(mix(vec3(.42,.42,.48)*f, c*f*1.9 + .10*f, on)), 1.); }` });
     const above = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); const b = g.boundingBox!; return (b.min.y + b.max.y) / 2 > c.lv; };
     const ramp = ['#7a2f86', '#74338f', '#6c3a98', '#6443a2', '#5b4fae', '#525cba', '#486ac5', '#3f78cf', '#3686d6', '#3093da', '#309fdb', '#38a9da', '#45b2d8']; const letters: Record<string, THREE.Mesh> = {};
-    const how: Record<string, Opt> = { mall: { light: T.mall, span: 8, gain: 1.15 }, site: { light: T.site, span: 8, gain: 1.15, fog: true }, lid: { light: T.lid, span: 8, gain: 1.15, ...(century && { sign: T.lid_sign }), fade: this.fade }, lobby: { light: T.lobby, span: 8, gain: 0.62, rings: { uniforms: this.rings4, n: boxes.length } } }; if (century) how.tower = { light: T.tower, span: 8, gain: 1.1 };
+    const how: Record<string, Opt> = { mall: { light: T.mall, span: 8, gain: 1.15 }, site: { light: T.site, span: 8, gain: 1.15, fog: true }, lid: { light: T.lid, span: 8, gain: 1.15, ...(century && { sign: T.lid_sign }), fade: this.fade } }; if (century) how.tower = { light: T.tower, span: 8, gain: 1.1 };
     for (const m of mall) {
       const of = m.userData.of as string, name = ((m.material as THREE.Material).name || '').replace('x:', '');
+      if (of === 'lobby') continue; if (of === 'lounge') { this.lobby.add(new THREE.Mesh(m.geometry, lounge(name, { cinema: c, light: T.lounge, tex: kit.tex, rings: this.rings4, n: boxes.length }))); continue; }
       if (of === 'glass') { const o = new THREE.Mesh(m.geometry, this.glassMat); o.renderOrder = 5; this.outside.add(o); continue; }
       if (of === 'led' || of === 'led_low' || of === 'board') { const up = of === 'led' || (of === 'board' && above(m.geometry)); (up ? this.lid : this.outside).add(new THREE.Mesh(m.geometry, of === 'board' ? this.board(m.geometry, up ? this.fade : solid) : this.lines(up ? this.fade : solid))); continue; }
-      if (how[of]) { const o = new THREE.Mesh(m.geometry, surface(kit, name, how[of], of)); (of === 'lid' ? this.lid : of === 'lobby' ? this.lobby : this.outside).add(o); continue; }
+      if (how[of]) { const o = new THREE.Mesh(m.geometry, surface(kit, name, how[of], of)); (of === 'lid' ? this.lid : this.outside).add(o); continue; }
       const up = above(m.geometry); letters[of] = new THREE.Mesh(m.geometry, lamp(of.startsWith('ring') ? ramp[+of.slice(4)] : place.signs[+of.slice(4)] ?? '#ffffff', up ? this.fade : solid)); (up ? this.lid : this.outside).add(letters[of]);
     }
     if (century) {
@@ -118,7 +121,7 @@ export class Stage {
     const eye = new THREE.CubeCamera(0.5, 2000, this.cube); eye.position.set(0, 5, 9); this.renderer.autoClear = true; eye.update(this.renderer, set); this.glassMat.uniforms.uEnv.value = this.cube.texture;
     const street = (this.street0 = pm.fromCubemap(this.cube.texture as THREE.CubeTexture).texture); this.renderer.autoClear = false; this.glassMat.visible = true; kit.env.value = street; this.outside.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && m.envMap) m.envMap = street; }); pm.dispose();
     this.outside.traverse((o) => o.layers.set(OUT)); this.scene.add(this.outside);
-    for (const x of H) { const m = new HallModel(x.h, x.geo, { house: x.house, film: x.film }, s.props, kit, s.faces); this.halls.set(x.h.id, m); this.scene.add(m.group); m.group.visible = false; }
+    for (const x of H) { const m = new HallModel(x.h, x.geo, { house: x.house, film: x.film, felt: x.felt }, s.props, kit, s.faces); this.halls.set(x.h.id, m); this.scene.add(m.group); m.group.visible = false; }
     // warm the shaders up so that the first flight does not stutter
     this.halls.forEach((h) => (h.group.visible = true)); this.eyes.layers.enableAll(); this.renderer.compile(this.scene, this.eyes); this.eyes.layers.set(0); this.eyes.layers.enable(NEAR); this.halls.forEach((h) => (h.group.visible = false));
   }
