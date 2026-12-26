@@ -95,8 +95,15 @@ function outlines(bin: Int16Array, half: number, back: number) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('inf', new THREE.Float32BufferAttribute(inf, 4)); return { walls: g, tops: b.done() };
 }
 
+/** A tree for the distance: a third of its leaves, each of them larger. */
+function thin(g: THREE.BufferGeometry) {
+  const p = g.attributes.position, c = g.attributes.color, ix = g.index!, q = g.clone(), out: number[] = [], np = q.attributes.position; let n = 0;
+  for (let i = 0; i + 2 < ix.count; i += 3) { const a = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (c.getY(a[0]) < 0.5) { if (i % 2 || p.getY(a[0]) < 3) out.push(...a); continue; } const b = i + 5 < ix.count ? [ix.getX(i + 3), ix.getX(i + 4), ix.getX(i + 5)] : [], card = b.filter((v) => a.includes(v)).length === 2 ? [...new Set([...a, ...b])] : a; if (card.length === 4) i += 3; if (n++ % 3) continue; const m = [0, 1, 2].map((k) => card.reduce((s, v) => s + p.getComponent(v, k), 0) / card.length); card.forEach((v) => np.setXYZ(v, ...([0, 1, 2].map((k) => m[k] + (p.getComponent(v, k) - m[k]) * 1.6) as [number, number, number]))); out.push(...a, ...(card.length === 4 ? b : [])); }
+  q.setIndex(out); return q;
+}
+
 export function town(a: { id: CinemaId; gone: ReturnType<typeof screen>; map: TownMap; place: Place; half: number; back: number; lv: number; bin: Int16Array; ground: THREE.Texture; site: { value: THREE.Texture | null }; cars: Geo; carsFar: Geo; carTex: THREE.Texture[]; trees: Geo; leaf: THREE.Texture; people: Geo; peopleFar: Geo; faces: THREE.Texture[] }, still: boolean) {
-  const g = new THREE.Group(), time = world.uT, r = rng(11), { map, place, lv } = a, casters: { o: THREE.Object3D; m?: THREE.Material }[] = [];
+  const g = new THREE.Group(), time = world.uClock, r = rng(11), { map, place, lv } = a, casters: { o: THREE.Object3D; m?: THREE.Material }[] = [];
   const ridge = new THREE.DataTexture(new Float32Array(map.sky.map((d) => Math.sin((d * Math.PI) / 180))), 360, 1, THREE.RedFormat, THREE.FloatType); ridge.wrapS = THREE.RepeatWrapping; ridge.needsUpdate = true; g.add(heavens(ridge));
   // ---- ground beyond the street, from the map
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...world, m: { value: a.ground } }, vertexShader: 'varying vec3 w; void main(){ w = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(w,1.); }',
@@ -114,7 +121,7 @@ export function town(a: { id: CinemaId; gone: ReturnType<typeof screen>; map: To
   for (let x = -150; x < 160; x += 17) if (Math.abs(x - 11) > 14) spots.push([x + r() * 6, 0, R2.l.z(x) + R2.w / 2 + 6 + r() * 3, r() * 6, 0.9 + r() * 0.5]);
   for (const [x, z] of place.trees) spots.push([x, 0, z, r() * 6, 0.75 + r() * 0.4]);
   for (let i = 0; i < 60; i++) { const an = r() * 6.28, d = 70 + r() * 330, x = Math.sin(an) * d, z = -Math.abs(Math.cos(an) * d) - 12; if (z < a.back - 24 || Math.abs(x) > a.half + 32) spots.push([x, -0.2, z, r() * 6, 0.9 + r() * 0.9]); }
-  [0, 1, 2].forEach((k) => put(a.trees['tree' + k], leafy, spots.filter((_, i) => i % 3 === k), leafShade)); put(a.trees.plant, leafy, place.plants.map(([x, y, z], i) => [x, y, z, i * 1.7, y ? 0.95 : 1.1]));
+  const by = (q: number[]) => q[2] > -14 && q[2] < 34 && Math.abs(q[0]) < 46; [0, 1, 2].forEach((k) => { const own = spots.filter((_, i) => i % 3 === k); put(a.trees['tree' + k], leafy, own.filter(by), leafShade); put(thin(a.trees['tree' + k]), leafy, own.filter((q) => !by(q)), leafShade); }); put(a.trees.plant, leafy, place.plants.map(([x, y, z], i) => [x, y, z, i * 1.7, y ? 0.95 : 1.1]));
   put(a.trees.shrub, leafy, [...laid.shrubs.map(([x, y, z, s], i) => [x, y, z, i * 2.1, s]), ...place.pots.flatMap(([x, z]) => [-0.7, 0, 0.7].map((d, i) => [x + d, 0.44, z - 0.3 + ((i * 7) % 3) * 0.25, i * 2, 0.55]))]);
 
   // ---- traffic
@@ -137,8 +144,8 @@ export function town(a: { id: CinemaId; gone: ReturnType<typeof screen>; map: To
   const skin = a.faces.map((t) => thing('body', { map: t })), wear = ['#e8e4da', '#22262e', '#3a4a63', '#6b6f74', '#7d5a3c', '#8c2f2a', '#c8b68f', '#2f4f46', '#121317', '#b9bcc2', '#5a3550', '#c98f3a', '#4d6f8f'].map((c) => new THREE.Color(c)), cloth = () => wear[Math.floor(r() * wear.length)];
   const crowd = (geo: THREE.BufferGeometry, k: number, at: number[][]) => { if (!at.length) return; const q = geo.clone(), d = new Float32Array(at.length * 3); at.forEach((_, i) => cloth().toArray(d, i * 3)); q.setAttribute('dye', new THREE.InstancedBufferAttribute(d, 3)); put(q, skin[k], at, true); };
   const far = R2.l.z(12) + R2.w / 2 + 2.6, groups = [...place.out.map(([x, z, ry, k]) => [x, 0, z, ry, k]), [16, 0, far + 0.9, 3.2, 0], [17, 0, far + 0.6, 2.6, 5], ...laid.folk], up = place.up.map(([x, z, ry, k]) => [x, lv, z, ry, k]);
-  for (let k = 0; k < 6; k++) { const all = groups.filter((q) => q[4] === k).map(([x, y, z, ry]) => [x, y, z, ry, 0.93 + r() * 0.11]), close = (q: number[]) => q[2] < 20 && Math.abs(q[0]) < 26 && q[2] > 0; crowd(a.people['stand' + k], k, [...all.filter(close), ...up.filter((q) => q[4] === k).map(([x, y, z, ry]) => [x, y, z, ry])]); crowd(a.peopleFar['stand' + k], k, all.filter((q) => !close(q))); }
-  const N = 26, walkers = Array.from({ length: N }, (_, i) => ({ who: i % 4, x: -76 + i * 6 + r() * 5, far: i % 3 === 2, lane: i % 3 === 2 ? r() * 1.6 : (i % 4) * 0.55 - 0.6, dir: i % 2 ? 1 : -1, v: 1.05 + r() * 0.45, ph: r() * 8, s: 0.93 + r() * 0.11, dye: cloth() }));
+  for (let k = 0; k < 6; k++) { const all = groups.filter((q) => q[4] === k).map(([x, y, z, ry]) => [x, y, z, ry, 0.93 + r() * 0.11]), close = (q: number[]) => q[2] > a.map.stand - 32 && Math.abs(q[0]) < 15; crowd(a.people['stand' + k], k, all.filter(close).slice(0, 3)); crowd(a.peopleFar['stand' + k], k, [...all.filter(close).slice(3), ...all.filter((q) => !close(q)), ...up.filter((q) => q[4] === k).map(([x, y, z, ry]) => [x, y, z, ry])]); }
+  const N = 20, walkers = Array.from({ length: N }, (_, i) => ({ who: i % 4, x: -76 + i * 6 + r() * 5, far: i % 3 === 2, lane: i % 3 === 2 ? r() * 1.6 : (i % 4) * 0.55 - 0.6, dir: i % 2 ? 1 : -1, v: 1.05 + r() * 0.45, ph: r() * 8, s: 0.93 + r() * 0.11, dye: cloth() }));
   const strides = Array.from({ length: 32 }, (_, k) => { const geo = a.people[`walk${k >> 3}_${k & 7}`].clone(); geo.setAttribute('dye', new THREE.InstancedBufferAttribute(new Float32Array(24), 3)); const m = new THREE.InstancedMesh(geo, skin[k >> 3], 8); m.count = 0; m.visible = false; m.frustumCulled = false; g.add(m); return m; }); const edge = (x: number) => runs[0].l.z(x) - runs[0].w / 2;
   const feet = under('float a = smoothstep(.5,.05,length(v-.5)); gl_FragColor = vec4(.02,.018,.02,a*.62);', THREE.NormalBlending, groups.length + up.length + N); [...groups, ...up].forEach(([x, y, z], i) => feet.setMatrixAt(i + N, M.compose(P.set(x, y + 0.025, z), Q.identity(), S.set(0.9, 1, 0.9))));
   // mannequins in the windows
@@ -149,7 +156,7 @@ export function town(a: { id: CinemaId; gone: ReturnType<typeof screen>; map: To
     for (const c of cars) {
       const L = [4.7, 4.4, 4.9, 3.7, 5.1][c.k]; let x = c.x, z = c.z!, y = c.y!, ry = c.ry!;
       if (c.road) { const dir = c.dir!; c.x += dir * c.v! * q; if (c.x * dir > 165) c.x -= 330 * dir; x = c.x; z = c.road.z(x) + c.off!; y = -0.13; const slope = (c.road.z(x + 2) - c.road.z(x - 2)) / 4; ry = Math.atan2(-dir, -dir * slope); Q.setFromAxisAngle(Y, ry); shade.setMatrixAt(n, M.compose(P.set(x, -0.115, z), Q, S.set(2.7, 1, L + 1.1))); beam.setMatrixAt(n, M.compose(P.set(x + dir * (L / 2 + 4.6), -0.105, z + dir * slope * (L / 2 + 4.6)), Q, S.set(5, 1, 9.4))); tail.setMatrixAt(n++, M.compose(P.set(x - dir * (L / 2 + 0.8), -0.105, z - dir * slope * (L / 2 + 0.8)), Q, S.set(3, 1, 3))); }
-      Q.setFromAxisAngle(Y, ry); const f = fleet[c.k], m = f.m[(x - from.x) ** 2 + (z - from.z) ** 2 + from.y ** 2 < 900 ? 0 : 1], at = m.count++; m.setMatrixAt(at, M.compose(P.set(x, y, z), Q, S.set(1, 1, 1))); (m.geometry.getAttribute('dye') as THREE.InstancedBufferAttribute).setXYZ(at, f.dye[c.i].r, f.dye[c.i].g, f.dye[c.i].b);
+      Q.setFromAxisAngle(Y, ry); const f = fleet[c.k], m = f.m[(x - from.x) ** 2 + (z - from.z) ** 2 + from.y ** 2 < 560 ? 0 : 1], at = m.count++; m.setMatrixAt(at, M.compose(P.set(x, y, z), Q, S.set(1, 1, 1))); (m.geometry.getAttribute('dye') as THREE.InstancedBufferAttribute).setXYZ(at, f.dye[c.i].r, f.dye[c.i].g, f.dye[c.i].b);
     }
     tram.forEach((t, i) => { t.x += t.dir * 9.5 * q; if (t.x * t.dir > 360) t.x -= 720 * t.dir; const z = t.l.z(t.x), slope = (t.l.z(t.x + 9) - t.l.z(t.x - 9)) / 18; Q.setFromAxisAngle(Y, Math.atan2(-t.dir, -t.dir * slope)); trams.setMatrixAt(i, M.compose(P.set(t.x, 0.06, z), Q, S.set(1, 1, 1))); shade.setMatrixAt(moving + i, M.compose(P.set(t.x, 0.05, z), Q, S.set(4, 1, 30))); });
     for (const f of fleet) for (const m of f.m) { m.geometry.getAttribute('dye').needsUpdate = true; m.visible = m.count > 0; }
