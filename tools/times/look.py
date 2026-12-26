@@ -63,7 +63,7 @@ class Eye:
 
     def close(self, box, gap):
         """Closes a rough box round the whole piece of text it touches: exact top and bottom, and left and right as far as the words go on."""
-        W, H = self.im.size; x, y, w, h = box; cy = y + h // 2; r = max(9, min(16, h)); x, w = max(0, x), min(W, x + w) - max(0, x); x0, x1 = max(0, x - 8 * r), min(W, x + w + 8 * r); y0, y1 = max(0, cy - r), min(H, cy + r)
+        W, H = self.im.size; x, y, w, h = box; cy = y + h // 2; r = max(9, min(16, h)) if h < 20 else h; x, w = max(0, x), min(W, x + w) - max(0, x); x0, x1 = max(0, x - 8 * r), min(W, x + w + 8 * r); y0, y1 = max(0, cy - r), min(H, cy + r)
         if w < 3 or x1 - x0 < 8 or y1 - y0 < 8: return None
         g = self.ink(x0, y0, x1, y1); on = g > max(48, np.percentile(g[:, max(0, x - x0):x + w - x0], 95) * .45); rows = on[:, max(0, x - x0):x + w - x0].sum(1) > 0
         c = cy - y0
@@ -72,7 +72,7 @@ class Eye:
         while t > 0 and rows[t - 1:t + 1].any(): t -= 1
         b = c
         while b < len(rows) - 1 and rows[b:b + 2].any(): b += 1
-        if b - t < 4 or b - t > 24: return None
+        if b - t < 4 or b - t > max(24, 1.3 * r): return None
         solid = on.mean(0) > .92; cols = on[t:b + 1].any(0) & ~solid; far = max(3, round(gap * (b - t))); l = max(0, x + w // 2 - x0); m = l; empty = 0; i = l
         while i > 0 and empty <= far and not solid[i - 1]: i -= 1; empty = 0 if cols[i] else empty + 1; l = i if cols[i] else l
         i = m; empty = 0
@@ -126,33 +126,26 @@ class Eye:
         return out
 
     def cut(self, box, way, left=3):
+        """Ways 0 to 4 go by how far a point is from the ground, 5 to 9 by how close it is to the colour of the letters, which leaves stars and film strips behind them out."""
         x, y, w, h = box; W, H = self.im.size; e = 3; x0, y0, x1, y1 = max(0, x - left), max(0, y - e), min(W, x + w + e), min(H, y + h + e)
         p = self.px[y0:y1, x0:x1]; ground = np.median(p.reshape(-1, 3), 0); d = p - ground; far = np.sqrt((d ** 2).sum(2))
-        if way in (0, 3, 4): t = d[far >= np.percentile(far, 92)].mean(0); g = d @ (t / max(np.linalg.norm(t), 1))   # along the line from ground colour to letter colour
+        if way > 4:
+            t = d[far >= np.percentile(far, 92)].mean(0); a = d @ (t / max(np.linalg.norm(t), 1)); ink = np.median(p[a >= np.percentile(a, 90)], 0); g = 1 - np.sqrt(((p - ink) ** 2).sum(2)) / max(np.linalg.norm(ink - ground) * (.75, .9, .6, .75, 1)[way - 5], 1)
+        elif way in (0, 3, 4): t = d[far >= np.percentile(far, 92)].mean(0); g = d @ (t / max(np.linalg.norm(t), 1))   # along the line from ground colour to letter colour
         elif way == 1: g = np.abs(d @ np.array([.299, .587, .114], np.float32))
         else: g = p.max(2) - ground.max()
-        lo, hi = np.percentile(g, 45), np.percentile(g, 97); g = np.clip((g - lo) / max(hi - lo, 1), 0, 1); tall = (40, 52, 34, 28, 34)[way]; s = tall / max(h, 6)
+        lo, hi = (0, .85) if way > 4 else (np.percentile(g, 45), np.percentile(g, 97)); g = np.clip((g - lo) / max(hi - lo, .01), 0, 1); tall = (40, 52, 34, 28, 34, 40, 52, 34, 28, 46)[way]; s = tall / max(h, 6)
         im = Image.fromarray(255 - (g * 255).astype(np.uint8)).resize((round((x1 - x0) * s), round((y1 - y0) * s)), Image.LANCZOS)
         if way == 1: im = im.filter(ImageFilter.GaussianBlur(1.5)).point(lambda v: 255 if v > 128 else 0)
         if way == 4: im = im.filter(ImageFilter.UnsharpMask(3, 150, 0))
         return ImageOps.expand(im, 20, 255)
 
     def lines(self, boxes, kind):
-        """Each box read as one line by both readers, five ways each: [new engine's five, old engine's five]."""
+        """Each box read as one line by both readers, five ways each: [new engine's five, old engine's five]. A kind ending in '+' uses the other five ways."""
         want = [b for b in dict.fromkeys(tuple(b) for b in boxes) if f'{kind}{list(b)}' not in self.seen]
-        letters = LETTERS[kind]; cuts = [self.cut(b, way, 0 if kind == 'clock' else 3) for b in want for way in range(WAYS)]
+        more = kind[-1] == '+'; letters = LETTERS[kind.rstrip('+')]; cuts = [self.cut(b, way + WAYS * more, 0 if kind.startswith('clock') else 3) for b in want for way in range(WAYS)]
         for i, b in enumerate(want): self.seen[f'{kind}{list(b)}'] = []
         for second in (False, True):
             said = tesseract(cuts, '--psm', '7', *(['-c', 'tessedit_char_whitelist=' + letters] if letters else []), lang='eng' if letters is not None else 'Ethiopic' if second else 'amh', old=second and letters is not None)
             for i, b in enumerate(want): self.seen[f'{kind}{list(b)}'].append([' '.join(w[5] for w in sorted(said[i * WAYS + k])) for k in range(WAYS)])
         return [self.seen[f'{kind}{list(b)}'] for b in boxes]
-
-
-class Memory:
-    def __init__(self, saved): self.size = tuple(saved['size']); self.seen = saved['seen']
-    def page(self): return self.seen['page']
-    def white(self): return self.seen['white']
-    def bands(self, x0, x1, y0, y1): return self.seen[f'bands{x0},{x1},{y0},{y1}']
-    def after(self, box): return self.seen[f'after{list(box)}']
-    def fit(self, box, gap=1.0): return self.seen[f'fit{list(box)}{gap}']
-    def lines(self, boxes, kind): return [self.seen[f'{kind}{list(b)}'] for b in boxes]

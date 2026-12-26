@@ -2,7 +2,7 @@
 import re
 from collections import Counter
 from difflib import SequenceMatcher
-from posters import Doubt, agree, mid
+from posters import Doubt, agree, mid, read_all
 
 DAYS = [('ሰኞ',), ('ማክሰኞ',), ('ዕሮብ', 'ረቡዕ', 'እሮብ'), ('ሐሙስ',), ('አርብ', 'ዓርብ'), ('ቅዳሜ',), ('እሁድ', 'እሑድ')]   # Monday first
 MONTHS = [('መስከረም',), ('ጥቅምት',), ('ኅዳር', 'ህዳር'), ('ታኅሣሥ', 'ታህሳስ'), ('ጥር',), ('የካቲት',), ('መጋቢት',), ('ሚያዝያ',), ('ግንቦት',), ('ሰኔ',), ('ሐምሌ',), ('ነሐሴ',), ('ጳጉሜን',)]
@@ -116,8 +116,7 @@ def poster(eye, films, names):
     named = {}
     for t, said in zip(titles, eye.lines(titles, 'amh')): named[tuple(t)] = film_named(said, films, names)
     if len({n[0] for n in named.values()}) < len(titles) or {t for t, _, _ in want} != set(named): raise Doubt('a title has no times, or stands twice')
-    for (t, d, b), said in zip(want, eye.lines([b for _, _, b in want], 'clock')):
-        v = agree(said, a_time, f'a time at {b[0]},{b[1]}', a_time_old, 4)
-        if not v: raise Doubt(f'a time at {b[0]},{b[1]} is not clear')
+    for (t, d, _), v in zip(want, read_all(eye, [b for _, _, b in want], 'clock', a_time, lambda b: f'a time at {b[0]},{b[1]}', a_time_old, 4)):
+        if not isinstance(v, str): raise v or Doubt('a time is not clear')
         days.setdefault(d, []).append((*named[t], v))
     return head, days

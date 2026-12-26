@@ -1,0 +1,9 @@
+{
+  "century": {"channel": "century_cinema", "kind": "beside", "halls": {"C1": "C1", "C2": "C2", "C3": "C3"}, "last": "23:00"},
+  "gast": {"channel": "gastcinema", "kind": "below", "halls": {"C1": "G1", "C2": "G2", "G2": "V2", "G3": "V3", "G4": "V4"}, "last": "23:30"},
+  "garad": {"channel": "garadmulticinema", "kind": "below", "halls": {"C1": "R1", "C2": "R2"}, "last": "23:00"},
+  "alem": {"channel": "alem_cinema", "kind": "amharic", "halls": {"A1": "A1", "A2": "A2"}, "last": "21:30"},
+  "addis": {"channel": "Cinema_Ethiopia", "kind": "table"},
+  "ambassador": {"channel": "Cinema_Ethiopia", "kind": "table"},
+  "ethiopia": {"channel": "Cinema_Ethiopia", "kind": "table"}
+}
