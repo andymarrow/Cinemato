@@ -12,7 +12,7 @@ export class Projector {
   onLeaderEnd?: () => void; onTick?: (n: number) => void; private lastTick = 0; private frames = new Map<string, THREE.Texture[]>(); private tried = new Map<string, number>(); private hold = 0; private turn = 0;
 
   constructor(private stills: Record<string, THREE.Texture>) {
-    this.blank.needsUpdate = true;
+    this.blank.needsUpdate = true; this.target.texture.colorSpace = THREE.SRGBColorSpace; // four times as many steps in the dark, at the same size
     this.m = new THREE.ShaderMaterial({
       uniforms: { a: { value: this.blank }, b: { value: this.blank }, k: { value: 1 }, lead: { value: -1 }, t: light.uTime, ca: { value: new THREE.Vector3(1, 1, 0) }, cb: { value: new THREE.Vector3(1, 1, 0) } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }',
