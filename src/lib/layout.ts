@@ -9,7 +9,7 @@ export interface Hall {
 }
 export interface Cinema {
   id: CinemaId; name: string; am: string; short?: string; area: string; areaAm: string; at: number[]; half: number; back: number; lv: number; top: number; /** Half the width and the height of the front. */ face: number[]; front: number[][]; /** What the camera frames from the street: width, height, middle. */ shot: number[]; /** Side walls: where, from, to, height. */ sides: number[][]; /** Their colour. */ render: string; /** Colours of the entrance floor. */ lounge: Record<string, string>;
-  price: number; tint: string; halls: Hall[];
+  price: number; tint: string; halls: Hall[]; /** It never says which hall: the number is ours, and is not shown. */ unnamed?: boolean;
 }
 export interface Seat { id: string; row: number; col: number; block: number; x: number; y: number; z: number; yaw: number }
 
@@ -21,6 +21,8 @@ export const SCREEN_RATIO = 2.39;
 export const EYE = 1.18;
 export const MAX_PARTY = 6;
 
+/** The hall's number as people may read it, or nothing when the cinema does not give one. */
+export const hallNo = (id: string) => { const h = hallOf(id); return cinemaOf(h.cinema).unnamed ? undefined : h.no; };
 export const hallOf = (id: string) => HALLS.find((h) => h.id === id)!;
 
 // Must match rise()/tier()/hall_dims() in blender/common.py.

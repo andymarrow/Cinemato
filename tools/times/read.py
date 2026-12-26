@@ -7,11 +7,11 @@ from datetime import date, datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alem, posters
 from posters import Doubt
-from posts import ADDIS, announced, called_off, caption_days, day_of, from_ethiopian, in_year, posts_in, span, typed, week_days
+from posts import ADDIS, altered, announced, caption_days, day_of, from_ethiopian, in_year, posts_in, span, typed, week_days
 
 HERE = os.path.dirname(os.path.abspath(__file__)); SHARED = os.path.join(HERE, '..', '..', 'shared'); AGENT = 'Mozilla/5.0 (compatible; channel-reader/1.0)'
 CHANNELS = json.load(open(os.path.join(HERE, 'channels.json')))
-LOOK_BACK, SLACK, UNKNOWN = 9, 5, 75   # days of posts looked at; minutes two showings in one hall may touch by; running time taken when nobody has said
+LOOK_BACK, SLACK, UNKNOWN = 9, 10, 75   # days of posts looked at; minutes two showings in one hall may touch by; running time taken when nobody has said
 
 
 def fetch(url, most):
@@ -46,7 +46,7 @@ def a_programme(eye, kind):
     """Does this look like a list of showings at all? Judged broadly: what looks like one and cannot be read holds days back."""
     words = [w[5] for p in eye.page() for w in p]; times = {w[1] // 8 for p in eye.page() for w in p if re.search(r'\d[:.]\d\d|^[AP]M$', w[5])}; text = ' '.join(words).upper()
     if kind == 'amharic':
-        w = eye.white(); return sum(bool(re.search(r'\d{1,2}[:.]\d\d', x[5])) for x in w) >= 4 and any(alem.closest(x[5], alem.DAYS) is not None for x in w)
+        w = [x[5] for x in eye.white()]; figures = sum(bool(re.search(r'\d\D{0,2}\d\d', x)) for x in w); return figures >= 6 or figures >= 3 and sum(alem.closest(x, alem.DAYS) is not None for x in w) >= 2
     return len(times) >= 3 and bool(re.search(r'CINEMA ?\d|GOLD ?\d|\bC[1-4]\b|NEMA|SCHEDULE|DULE', text))
 
 
@@ -128,7 +128,7 @@ def read_channel(cinema, place, posts, open_eye, films, now, log):
     for p in posts:
         posted = day_of(p['at'])
         if (today - posted).days > LOOK_BACK: continue
-        if off := called_off(p['text'], posted): log(p, f'something on {off} is called off: the day is held back'); hold([off], p); continue
+        if off := altered(p['text'], posted): log(p, f'something is called off or moved: {", ".join(map(str, off))} held back'); hold([d for d in off if d >= posted], p); continue
         if a := announced(p['text'], posted, films):
             if a[0]: soon.append({'film': a[0], 'at': cinema, **({'day': a[2].isoformat()} if a[2] and a[2] >= posted else {}), 'post': p['post']})
             elif a[1]:
@@ -149,7 +149,8 @@ def read_channel(cinema, place, posts, open_eye, films, now, log):
                 if re.search('schedule|ፕሮግራም', p['text'], re.I): hold(caption_days(p['text'], posted) or [d for d in days if d >= posted], p)
                 log(p, f'the picture could not be opened: {type(e).__name__}'); continue
             if not a_programme(eye, place['kind']):
-                if re.search(r'schedule', p['text'], re.I) and (c := caption_days(p['text'], posted)): log(p, 'REFUSED: a schedule that cannot be made out'); hold(c, p)
+                if re.search(r'schedule|ፊልም እና ቴአትር ፕሮግራም', p['text'], re.I): c = caption_days(p['text'], posted) or [d for d in days if d >= posted]; log(p, 'REFUSED: a schedule that cannot be made out'); hold(c, p)
+                else: log(p, 'the picture is no programme')
                 continue
             try: by = picture(eye, place['kind'], p, films, names); put(by, p); log(p, 'read: ' + ', '.join(f'{d} {len(s)}' for d, s in by.items()))
             except Doubt as e:

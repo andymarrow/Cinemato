@@ -60,7 +60,7 @@ def plain(s): return re.sub(r'[^A-Z0-9]', '', s.upper())
 
 def match(text, films):
     """The film a line names, or None. A number in the title must be the very same one, so part 3 is never taken for part 4."""
-    t = plain(text); best = (0, '')
+    t = plain(re.sub(r'\(.*?\)', '', text)); best = (0, '')
     for f in films:
         for name in [f['title'], *f.get('also', [])]:
             n = plain(name)
@@ -141,8 +141,14 @@ def lines_of(eye):
 
 def titles_on(eye, films, inside):
     """Film titles, read again from their own cut-out. `inside` says where a title may stand."""
-    out = []
-    for l in lines_of(eye):
+    out = []; found = [l for l in lines_of(eye) if inside(l['box'])]
+    for a in found:   # a title over two lines
+        for b in found:
+            x, y = a['box'], b['box']
+            if 0 < y[1] - x[1] - x[3] < 1.6 * x[3] and overlap(x, y) > .8 and abs(x[3] - y[3]) < .35 * x[3] and not any(near(x, o['box']) for o in out):
+                p, q = (Counter(re.sub(r'\(.*?\)', '', s) for s in eye.lines([z], 'title')[0][0]).most_common(1)[0] for z in (x, y)); f = p[1] >= 3 and q[1] >= 3 and not match(p[0], films) and not match(q[0], films) and match(p[0] + ' ' + q[0], films)
+                if f: out += [{'box': x, 'film': f}, {'box': y, 'film': f}]
+    for l in found:
         if not inside(l['box']) or NOT_TITLES.search(l['text'].upper()) or len(plain(l['text'])) < 4 or re.search(r'\d ?[AP]M\b|\b[23]D\b', l['text']) or SequenceMatcher(None, plain(l['text']), 'DECEMBER').ratio() > .7: continue
         own = l['box']; b = eye.fit(own, 1.4)
         for b in ([b] if b and b[2] >= 2.5 * b[3] else []) + [own]:   # the frame or picture beside a title may have been taken for letters: then only the words themselves
@@ -150,7 +156,8 @@ def titles_on(eye, films, inside):
             said = eye.lines([b], 'title')[0]; f, n = Counter(match(s, films) for s in said[0]).most_common(1)[0]
             if f and n >= 3 and any(match(s, films) == f for s in said[1]): out.append({'box': b, 'film': f}); break
             text = Counter(re.sub(r'\s+', ' ', s.strip(' .,|-_\'"')) for s in said[0]).most_common(1)[0]; old = {plain(s) for s in said[1]}
-            if text[1] >= 3 and plain(text[0]) in old and re.fullmatch(r"[A-Z0-9][A-Z0-9 :&'’,.!?-]{3,60}", text[0]) and l['sure'] > 75: out.append({'box': b, 'film': None, 'title': text[0]}); break
+            if text[1] >= 3 and plain(text[0]) in old and re.fullmatch(r"[A-Z0-9][A-Z0-9 :&'’,.!?-]{3,60}", text[0]) and l['sure'] > 75:
+                out.append({'box': b, 'film': None, 'title': text[0]}); break
     return out
 
 
@@ -161,8 +168,9 @@ def part_of(t, films, by):
 
 
 def name_of(t, films):
-    """A film nobody has added yet keeps the title as printed."""
+    """A film nobody has added yet keeps the title as printed. Half of a title we know is a line that was lost."""
     if t['film']: return t['film'], None
+    if any(part_of(t, films, {'film': f['id']}) for f in films): raise Doubt('only part of a title')
     title = ' '.join(w if re.search(r'\d', w) else w.capitalize() for w in t['title'].split()); return '~' + re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-'), title
 
 
@@ -235,7 +243,9 @@ def beside(eye, films):
         t['way'] = format_of(w)
     top = min(t['box'][1] for t in got) - 60; titles = titles_on(eye, films, lambda b: b[1] > top); shows = []; used = set()
     for g in groups(got, 60):
-        steady_order(g); c = sum(mid(t['box']) for t in g) / len(g); x = g[0]['box'][0]
+        steady_order(g)
+        if any(mid(b['box']) - mid(a['box']) > 3.6 * a['box'][3] for a, b in zip(g, g[1:])): raise Doubt('two films may stand together')
+        c = sum(mid(t['box']) for t in g) / len(g); x = g[0]['box'][0]
         near_ = sorted((t for t in titles if -10 <= c - mid(t['box']) <= 48), key=lambda t: abs(t['box'][0] + t['box'][2] / 2 - x)); names = {t['film'] or t['title'] for t in near_}
         if not near_: raise Doubt(f'no title beside {g[0]["time"]}')
         if len(names) > 1 and abs(near_[0]['box'][0] + near_[0]['box'][2] / 2 - x) * 2 > abs(next(t for t in near_ if (t['film'] or t['title']) != (near_[0]['film'] or near_[0]['title']))['box'][0] - x): raise Doubt(f'two titles beside {g[0]["time"]}')
@@ -279,10 +289,12 @@ def below(eye, films):
     for h, g in lists.values():
         g.sort(key=lambda t: mid(t['box'])); steady(g)
         if mid(g[0]['box']) - mid(h['box']) > 45: raise Doubt('a hall name may be missing')
+        over = [mid(x['box']) for x in got if mid(x['box']) < mid(h['box']) and overlap(x['box'], h['box']) > .3]
         above = [t for t in titles if mid(t['box']) < mid(h['box'])]
         if not above: raise Doubt('no title above the times')
         t = max(above, key=lambda t: mid(t['box'])); first_ = min(mid(o['box']) for o, _ in lists.values() if mid(o['box']) > mid(t['box']))
         if first_ - mid(t['box']) > 90: raise Doubt('no title right above a hall')
+        if mid(h['box']) - first_ > 8 and (not over or mid(h['box']) - max(over) > 32): raise Doubt('a title may be missing')   # a hall further down belongs to the same film only when it follows the last time directly
         side = [o for o in above if o is not t and mid(t['box']) - mid(o['box']) < 40 and (o['film'], o.get('title')) != (t['film'], t.get('title'))]
         if side: raise Doubt('two titles side by side')
         used.add(t['film'] or t['title']); f, title = name_of(t, films); shows += [(f, title, h['hall'][0] + h['hall'][1], x['time'], h['way']) for x in g]

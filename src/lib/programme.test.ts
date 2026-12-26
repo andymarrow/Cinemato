@@ -6,7 +6,7 @@ import { asideOn, channelOf, coming, FILMS, filmOf, findShow, isOpen, linesOf, o
 import { fixed } from './fixed.ts';
 import { store } from './store.ts';
 import { recall, refresh } from './refresh.ts';
-import { CINEMAS } from './layout.ts';
+import { CINEMAS, hallNo, hallOf } from './layout.ts';
 
 const at = (s: string) => Date.parse(s + '+03:00'), NOW = at('2026-12-26T10:00:00'), copy = <T>(x: T): any => JSON.parse(JSON.stringify(x));
 const one = (o: object = {}) => ({ read: '2026-12-26T06:00:00Z', titles: { '~cold-water': { title: 'Cold Water' } }, soon: [], shown: [], cinemas: { gast: { channel: 'gastcinema', days: { '2026-12-26': { post: 7, at: '2026-12-25T18:40:00Z', shows: [{ film: 'doomsday', hall: 'G1', time: '18:00', format: '2D' }, { film: '~cold-water', hall: 'G2', time: '15:00' }], aside: [{ film: 'doomsday', room: 'Gold 1', time: '20:00' }], ...o } } } } });
@@ -42,3 +42,4 @@ test('fetched once an hour, kept for later, and useless answers are ignored', as
 });
 test('titles break where they pause', () => { assert.deepEqual(linesOf('Avengers: Doomsday'), ['Avengers:', 'Doomsday']); assert.deepEqual(linesOf('Hexed'), ['Hexed']); assert.deepEqual(linesOf('The Angry Birds Movie 3'), ['The Angry', 'Birds Movie 3']); });
 test('the programme for trying things out fills every cinema', () => { use(fixed('2026-12-20')); for (const c of CINEMAS) assert.ok(showsOn('2026-12-26', c.id).some((s) => isOpen(s, NOW))); });
+test('a cinema that names no halls never shows one', () => { assert.equal(hallNo('A1'), undefined); assert.equal(hallNo('V3'), hallOf('V3').no); });
