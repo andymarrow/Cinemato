@@ -71,7 +71,8 @@ def loft(c, w, h, t, r=.03, front=(), back=(), level=(), bulge=.012, belly=0., q
         if q == 0: return []
         if q == 1: return sorted({x for s_ in seams for x in (s_ - .02, s_, s_ + .02)} or {-W * .4, W * .4})
         return sorted({round(x, 4) for s_ in seams for x in (s_ - .022, s_ - .007, s_, s_ + .007, s_ + .022)} | ({-W * .5, 0., W * .5} if not seams else {0.}))
-    P = arc(W - K, T - K, 0) + [(x, T) for x in reversed(xs(back))] + arc(-W + K, T - K, 90) + ([(-W, 0)] if q else []) + arc(-W + K, -T + K, 180) + [(x, -T) for x in xs(front)] + arc(W - K, -T + K, 270) + ([(W, 0)] if q else [])
+    fit = lambda l: [x for x in l if abs(x) < W - K - .002]
+    P = arc(W - K, T - K, 0) + [(x, T) for x in reversed(fit(xs(back)))] + arc(-W + K, T - K, 90) + ([(-W, 0)] if q else []) + arc(-W + K, -T + K, 180) + [(x, -T) for x in fit(xs(front))] + arc(W - K, -T + K, 270) + ([(W, 0)] if q else [])
     H = h / 2; cap = [(0., 0.), (.35, .24), (1., 1.)] if q == 2 else [(0., .1), (1., 1.)]; ys = [(-H + a * r, r - r * math.sqrt(1 - (1 - a) ** 2)) for a, _ in cap]; mid = [y for l in level for y in ((l - .022, l - .007, l, l + .007, l + .022) if q == 2 else (l - .02, l, l + .02) if q else ())]; mid += [H * k for k in ((-.5, 0, .5) if q == 2 else (0,) if q == 1 and h > .2 else ())]; mid = [y for y in sorted(set(round(y, 4) for y in mid)) if -H + r < y < H - r]
     rows = ys + [(y, 0.) for y in mid] + [(-y, i) for y, i in reversed(ys)]; bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap'); R = []; info = {}
     for y, ins in rows:
@@ -123,10 +124,10 @@ def chair(kind, q):
         q and A(lean(plate((0, .985, .2835), .060, .023)), PLATE)
         if q == 2: [A(lean(B_((0, .50 + i * .035, .283), (.30, .010, .008), .003, 2)), SHELL) for i in range(5)]
     if kind == 'club':         # velvet between polished wooden arms, the grand old houses
-        A(lean(loft((0, .690, .262), .490, .62, .022, .010, bulge=.002, q=q, corner=.010, taper=-.02, arch=.055, front=(-.12, .12), back=(-.12, .12))), SHELL); A(lean(loft((0, .715, .205), .465, .60, .100, .046, front=(), level=(), bulge=.040, belly=.020, q=q, nap=.003, taper=-.02, arch=.055)), FAB); A(loft((0, .440, -.050), .465, .135, .48, .056, bulge=.016, q=q, nap=.003), FAB, 1); q and A(loft((0, .368, -.03), .44, .022, .42, .008, bulge=0, q=1), SHELL, 1)
+        A(lean(loft((0, .690, .274), .490, .62, .022, .010, bulge=.002, q=q, corner=.010, taper=-.02, arch=.055)), SHELL); A(lean(loft((0, .715, .200), .465, .60, .092, .046, front=(), level=(), bulge=.040, belly=.020, q=q, nap=.003, taper=-.02, arch=.055)), FAB); A(loft((0, .440, -.050), .465, .135, .48, .056, bulge=.016, q=q, nap=.003), FAB, 1); q and A(loft((0, .368, -.03), .44, .022, .42, .008, bulge=0, q=1), SHELL, 1)
         for s in (-1, 1):
             x = s * .262; A(loft((x, .652, -.045), .056, .032, .44, .014, q=q, bulge=0, corner=.026), SHELL); A(loft((x, .330, .060), .036, .62, .30, .008, q=min(q, 1), bulge=0, corner=.008), SHELL); q == 2 and A(B_((x, .011, .06), (.075, .022, .36), .006, 2), METAL); q == 2 and A(loft((x, .33, .060), .044, .34, .20, .012, q=1, bulge=0, corner=.01), FAB)
-        q and A(lean(flat(tube([(-.232 + .464 * i / 14, 1.000 + .053 * (1 - (i / 7 - 1) ** 2), .274) for i in range(15)], .0055, 6))), METAL); q and A(lean(plate((0, .955, .2745), .058, .022)), PLATE)
+        q and A(lean(flat(tube([(-.232 + .464 * i / 14, 1.000 + .053 * (1 - (i / 7 - 1) ** 2), .286) for i in range(15)], .0055, 6))), METAL); q and A(lean(plate((0, .955, .2865), .058, .022)), PLATE)
     if kind == 'recliner':     # a wide leather armchair with a footrest
         for i, (y, hh, d) in enumerate(((.60, .26, .17), (.835, .23, .175), (1.055, .21, .165))): A(lean(loft((0, y, .235), .600, hh, d, .060, front=(), back=(), bulge=.030, belly=.030, q=q, nap=.004), 15), FAB if i < 2 else ACC)
         A(lean(loft((0, .74, .325), .63, .86, .05, .022, back=(), level=(.10,), bulge=.012, q=q, corner=.022), 15), FAB); A(loft((0, .425, -.075), .600, .175, .56, .062, front=(), bulge=.018, q=q, nap=.004), FAB); A(loft((0, .235, -.365), .580, .30, .070, .030, bulge=.018, q=q), FAB); A(loft((0, .20, .02), .60, .26, .56, .02, bulge=0, q=min(q, 1)), SHELL)

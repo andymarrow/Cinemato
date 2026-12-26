@@ -156,7 +156,7 @@ def freeze(rig, parts, name, tris, tub=False):
             for l, a in zip(p.loop_indices, u): X, Y = a.x % 1.0001, 1 - a.y % 1.0001; (X, Y) = ((X - FACE[0]) / FACE[2], (Y - FACE[1]) / FACE[3]) if k == 'face' else (X, Y); uv.data[l].uv = ((x + X * w) / 1024, 1 - (y + Y * h) / 1024)
         ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); g = dict(skin=0, hair=.25, brow=.25, cloth=.5, shoe=.75, eye=1.)[q]
         for d, w in zip(ca.data, W_): d.color = (1, g, w, 1)
-        me.color_attributes.active_color = ca; me.materials.clear(); objs.append(n); vg = n.vertex_groups.new(name='keep'); [vg.add([j], .12 + .88 * (1 - min(1, w * 1.6)) if q == 'skin' else 1., 'REPLACE') for j, w in enumerate(W_)]
+        me.color_attributes.active_color = ca; me.materials.clear(); objs.append(n); vg = n.vertex_groups.new(name='keep'); hand = {v.index for v in me.vertices if q == 'skin' and any(e.weight > .3 and any(k in key.get(e.group, '') for k in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')) for e in v.groups)}; [vg.add([j], .30 if j in hand else .14 + .86 * (1 - min(1, w * 1.6)) if q == 'skin' else 1., 'REPLACE') for j, w in enumerate(W_)]
     for o, (_, q, _) in zip(objs, parts):   # faces keep nearly all their shape, legs do not need it
         n = sum(len(p.vertices) - 2 for p in o.data.polygons); share = dict(skin=.46, hair=.20, cloth=.27, shoe=.05, eye=.01, brow=.01)[q]; r = min(1, tris * share / max(n, 1))
         if r < 1: only(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = r; d.vertex_group = 'keep' if q == 'skin' else ''; bpy.ops.object.modifier_apply(modifier='d')
