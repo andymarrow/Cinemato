@@ -322,7 +322,7 @@ export class Stage {
   /** The view from a seat as a picture to send: our own scene, with our own picture on its screen. */
   postcard(id: HallId, seat: Seat, w = 1080, h = 860): HTMLCanvasElement {
     const m = this.halls.get(id)!, o = m.group.position, H = m.hall, r = this.renderer, was = m.group.visible, c = new THREE.PerspectiveCamera(46, w / h, 0.06, 80); c.layers.mask = this.eyes.layers.mask; const eye = v3(o.x + seat.x, o.y + seat.y + EYE + 0.14, o.z + seat.z - 0.04); c.position.copy(eye); c.lookAt(o.x, o.y + H.screenY + H.screenW / 4.78 - 0.9, o.z); c.updateMatrixWorld();
-    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), b = new Uint8Array(w * h * 4); m.group.visible = true; m.look(false); m.dim(0.42); m.focus(eye.sub(o)); this.projector.original(r, () => { r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(this.scene, c); r.readRenderTargetPixels(rt, 0, 0, w, h, b); r.setRenderTarget(null); }); rt.dispose(); m.group.visible = was;
+    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), b = new Uint8Array(w * h * 4); m.group.visible = true; m.look(0); m.dim(0.42); m.focus(eye.sub(o)); this.projector.original(r, () => { r.setRenderTarget(rt); r.setClearColor(0, 1); r.clear(); r.render(this.scene, c); r.readRenderTargetPixels(rt, 0, 0, w, h, b); r.setRenderTarget(null); }); rt.dispose(); m.group.visible = was;
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d')!, im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(b.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0); return cv;
   }
 
@@ -420,7 +420,7 @@ export class Stage {
     if (this.window.show) {
       const wd = this.window; wd.t = Math.min(1, wd.t + dt / wd.dur); const q = this.windowRect(); const l = this.look; l.yaw = damp(l.yaw, l.ty, 11, dt); l.pitch = damp(l.pitch, l.tp, 11, dt);
       const s = this.reduced ? 60 : 8.5; this.eye.set(damp(this.eye.x, this.eyeTo.x, s, dt), damp(this.eye.y, this.eyeTo.y, s, dt), damp(this.eye.z, this.eyeTo.z, s, dt)); this.aim.lerp(this.aimTo, 1 - Math.exp(-s * dt));
-      this.hall!.closeUp(!this.plain && wd.to.w >= this.W - 1 && wd.to.h >= this.H - 1); this.hall!.look(Math.abs(l.yaw) > 0.75 || Math.abs(l.pitch) > 0.8);
+      this.hall!.closeUp(!this.plain && wd.to.w >= this.W - 1 && wd.to.h >= this.H - 1); { const y = Math.abs(l.yaw); this.hall!.look(y > 2.3 ? 2 : y > 0.75 || Math.abs(l.pitch) > 0.8 ? 1 : 0); }
       const c = this.eyes; c.aspect = q.w / q.h; // same sense of size everywhere: about 76 degrees across, less only when the frame is tall
       const hf = THREE.MathUtils.lerp(56, 76, THREE.MathUtils.smoothstep(c.aspect, 0.5, 1.5)); c.fov = Math.min(92, (Math.atan(Math.tan((hf * Math.PI) / 360) / c.aspect) * 360) / Math.PI) / l.zoom; const sh = this.shift; sh.x = damp(sh.x, this.clear.x, 5, dt); sh.y = damp(sh.y, this.clear.y, 5, dt); c.setViewOffset(q.w, q.h, -sh.x, -sh.y, q.w, q.h);
       this.hall?.focus(this.eye.clone().sub(this.hall.group.position)); c.position.copy(this.eye); c.position.y += this.sink; const a = this.aim.clone().sub(c.position); const yaw = Math.atan2(-a.x, -a.z) + l.yaw - this.tilt.x * 0.05, pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)) + l.pitch + this.tilt.y * 0.04; c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld();
