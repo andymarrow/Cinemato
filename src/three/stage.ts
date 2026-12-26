@@ -8,6 +8,7 @@ import { Projector } from './film';
 import { HallModel, FAR, NEAR } from './hall';
 import { screen, sides, town, glass, type Place, type TownMap } from './town';
 import { City } from './city';
+import { Loop } from '../lib/loop';
 import { CINEMAS, LOBBY_Z, EYE, aisleTo, cinemaOf, dims, type Cinema, type CinemaId, type Hall, type HallId, type Seat } from '../lib/layout';
 
 type Meshes = THREE.Mesh[];
@@ -38,7 +39,7 @@ export class Stage {
   private from: Pose = { p: v3(20, 26, 96), t: v3(-20, 88, 0), fov: 44 }; private pose: Pose = { p: this.from.p.clone(), t: this.from.t.clone(), fov: 44 }; private goal: () => Pose = () => this.pose; private k = 1; private dur = 1; private arc = 0; private done?: () => void;
   private off = { x: 0, y: 0, tx: 0, ty: 0 }; private centre = { x: 0, y: 0 };
   private eye = v3(); private eyeTo = v3(); private look = { yaw: 0, pitch: 0, ty: 0, tp: 0, zoom: 1 }; private aim = v3(); private aimTo = v3(); private tilt = { x: 0, y: 0, tx: 0, ty: 0 };
-  private hall?: HallModel; private route?: THREE.Group; private routeT = 0; private running = true; private last = 0; private slow = 0; private pr = 1; private fps = 0;
+  private hall?: HallModel; private route?: THREE.Group; private routeT = 0; private running = true; private slow = 0; private pr = 1; private fps = 0;
   zoom = { k: 1, x: 0, z: 0, tk: 1, tx: 0, tz: 0 };
 
   constructor(public canvas: HTMLCanvasElement) {
@@ -46,7 +47,7 @@ export class Stage {
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; this.renderer.autoClear = false; this.pr = Math.min(devicePixelRatio, 2);
     this.wide.layers.enable(FAR); this.wide.layers.enable(OUT); this.eyes.layers.enable(NEAR);
     addEventListener('resize', () => this.resize()); this.resize();
-    document.addEventListener('visibilitychange', () => { this.running = !document.hidden; if (this.running) { this.last = 0; requestAnimationFrame(this.frame); } });
+    document.addEventListener('visibilitychange', () => { this.running = !document.hidden; if (document.hidden) this.loop.stop(); else this.loop.start(); });
   }
   resize() { this.W = innerWidth; this.H = innerHeight; this.renderer.setPixelRatio(this.pr); this.renderer.setSize(this.W, this.H, false); }
 
@@ -137,7 +138,7 @@ export class Stage {
   private frameMat = (() => {
     const uniforms = { box: { value: new THREE.Vector4() }, r: { value: 0 } }; const mk = (inside: boolean) => new THREE.ShaderMaterial({ uniforms, depthFunc: THREE.AlwaysDepth, colorWrite: !inside, vertexShader: `void main(){ gl_Position = vec4(position.xy, ${inside ? '-1.' : '1.'}, 1.); }`, fragmentShader: `uniform vec4 box; uniform float r; void main(){ vec2 q = abs(gl_FragCoord.xy - box.xy) - box.zw + r; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; if (d ${inside ? '>' : '<='} 0.) discard; gl_FragColor = vec4(.027, .024, .039, 1.); }` });
     const a = mk(true), g = new THREE.PlaneGeometry(2, 2); for (const m of [a, mk(false)]) { const o = new THREE.Mesh(g, m); o.frustumCulled = false; this.frameScene.add(o); } return a; })();
-  start() { requestAnimationFrame(this.frame); }
+  start() { this.loop.start(); }
 
   // ---- shots -------------------------------------------------------------
   /** Distance at which a box w by h metres fills the free part of the display. */
@@ -249,12 +250,13 @@ export class Stage {
   }
 
   // ---- frame -------------------------------------------------------------
-  private frame = (now: number) => {
-    if (!this.running) return; requestAnimationFrame(this.frame); const raw = this.last ? (now - this.last) / 1000 : 0.016; this.last = now; this.tick(Math.min(raw, 0.05));
+  private loop = new Loop((s) => this.frame(s));
+  private frame(raw: number) {
+    if (!this.running) return; this.tick(Math.min(raw, 0.05));
     // hold a smooth frame rate: give up sharpness before smoothness
     this.fps = damp(this.fps || 60, 1 / Math.max(raw, 0.004), 1.2, raw); this.slow = this.fps < 47 ? this.slow + raw : 0;
     if (this.slow > 1.6) { if (!this.lite && this.pr <= 1.5) { this.lite = true; this.onSlow?.(); } else if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.25); this.resize(); } this.slow = 0; this.fps = 60; }
-  };
+  }
   // ---- turning the building in your hand -----------------------------------
   private reach?: Reach; private orbit = { y: 0, p: 0, z: 1, ty: 0, tp: 0, tz: 1 }; private gone!: ReturnType<typeof screen>;
   /** Drag across the display: half a turn from edge to edge, with some give at the ends. */
