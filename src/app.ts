@@ -33,13 +33,13 @@ export class App {
   constructor() { (window as any).century = this; this.boot(); }
 
   async boot() {
-    setLang(lang); const loader = document.getElementById('loader')!; const paint = (f: number) => { loader.replaceChildren(mark(f)); loader.setAttribute('aria-valuenow', String(Math.round(f * 100))); }; paint(0.04);
+    setLang(lang); const loader = document.getElementById('loader')!; const paint = (f: number) => { loader.replaceChildren(mark(f), el('p', { class: 'word' }, 'Cinemato')); loader.setAttribute('aria-valuenow', String(Math.round(f * 100))); }; paint(0.04);
     try { this.me = { ...this.me, ...JSON.parse(localStorage.getItem('century.me') ?? '{}') }; } catch {}
     if (Capacitor.isNativePlatform()) { StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {}); StatusBar.setStyle({ style: Style.Dark }).catch(() => {}); Native.addListener('backButton', () => { if (!this.back()) Native.exitApp(); }); }
     try { this.eve = tonight() ?? undefined; if (this.eve) this.cinema = cinemaOf(hallOf(this.eve.ticket.show.hall).cinema); await this.stage.load(FILMS.map((f) => f.id), import.meta.env.BASE_URL + 'assets/', this.cinema.id, paint); }
     catch (e) { console.error(e); loader.replaceChildren(el('p', {}, t().failed), el('button', { class: 'cta', onclick: () => location.reload() }, t().retry)); return; }
     this.settle(); this.stage.projector.onTick = () => fx.countdown(); this.stage.projector.onLeaderEnd = () => { room(1); this.reel?.play(!soundOn()); };
-    this.input(); this.shine(1); if (this.eve) { this.settle(); this.go('city'); this.stage.toCity(this.cinema.id, true); } else { this.go('sky'); this.stage.above(true); } this.stage.start(); loader.append(el('p', { class: 'word' }, 'Cinemato')); await wait(this.eve ? 300 : 1200); loader.classList.add('gone'); setTimeout(() => loader.remove(), 900); this.stage.rest().then(() => { if (this.eve) this.onward().catch(() => {}); }).catch(() => {});
+    this.input(); this.shine(1); if (this.eve) { this.settle(); this.go('city'); this.stage.toCity(this.cinema.id, true); } else { this.go('sky'); this.stage.above(true); } this.stage.start(); await wait(150); loader.classList.add('gone'); setTimeout(() => loader.remove(), 900); this.stage.rest().then(() => { if (this.eve) this.onward().catch(() => {}); }).catch(() => {});
     this.stage.onSlow = () => document.body.classList.add('lite'); touchLight(); addEventListener('resize', () => { this.measure(); polish(this.ui); });
   }
 
@@ -100,7 +100,7 @@ export class App {
   /** Pinched in from above: to the cinema nearest the middle. */
   dropTo() { const mx = this.stage.free.x + this.stage.free.w / 2, my = this.stage.free.y + this.stage.free.h / 2, d = (c: Cinema) => { const p = this.stage.roof(c.id); return Math.hypot(p.x - mx, p.y - my); }, on = CINEMAS.filter((c) => !this.wish || nextShow(c.id, Date.now(), this.wish)); this.goTo([...on].sort((a, b) => d(a) - d(b))[0]); }
   /** Up again, until every cinema is in sight. */
-  toSky() { if (this.busy) return; wake(); this.eve = undefined; fx.whoosh(); this.go('sky'); this.stage.above(); }
+  async toSky() { if (this.busy) return; wake(); this.eve = undefined; fx.whoosh(); const up = this.stage.where === 'cinema'; if (up) { this.busy = true; this.light.hold(); place('city'); await this.veil(true); this.busy = false; } this.go('sky'); this.stage.above(); if (up) this.veil(false); }
   credit(cls = '') { return el('a', { class: 'credit' + cls, href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'); }
   vCity() {
     if (this.eve) return el('main', {}, hand(this), this.top({ back: true, tools: true }), opening(this, this.eve), this.credit());
@@ -108,7 +108,7 @@ export class App {
     const fill = (dir = 0) => {
       const c = this.cinema, n = this.next(c); title.replaceChildren(el('h1', { class: (placeName(c).length > 15 ? 'long ' : '') + (dir ? (dir > 0 ? 'in-r' : 'in-l') : '') }, el('span', {}, placeName(c)))); area.textContent = [lang === 'am' ? c.areaAm : c.area, !c.posted && L.sample].filter(Boolean).join('   ');
       dots.replaceChildren(...ROUND.map((x) => el('button', { 'aria-label': placeName(x), 'aria-current': String(x === c), onclick: () => pick(x) })));
-      when.hidden = !n; if (n) { when.replaceChildren(el('span', {}, el('small', {}, dayWord(n.day, lang) || L.next), nameOf(filmOf(n.film))), el('b', {}, clock(n)), icon('right')); when.onclick = () => this.straight(n); when.onpointerdown = () => this.light.hold(hourOf(n.time)); when.onpointerleave = when.onpointercancel = () => { if (!this.busy) this.light.hold(); }; }
+      when.hidden = !n; if (n) { when.replaceChildren(el('span', {}, el('small', {}, dayWord(n.day, lang) || L.next), nameOf(filmOf(n.film))), el('b', {}, clock(n)), icon('right')); when.onclick = () => this.straight(n); when.onpointerdown = () => this.light.hold(hourOf(n.time)); when.onpointerleave = when.onpointercancel = () => { if (!this.busy && this.screen === 'city') this.light.hold(); }; }
       clearTimeout(this.ahead); this.ahead = window.setTimeout(() => { if (this.screen === 'city') this.stage.fetch(c.id).catch(() => {}); }, 1500);
     };
     const pick = (c: Cinema) => { if (this.busy || c === this.cinema) return; const d = ROUND.indexOf(c) - ROUND.indexOf(this.cinema); this.cinema = c; localStorage.setItem('century.cinema', c.id); this.settle(); this.follow(); fx.tick(); fill(d); this.stage.choose(c.id); };

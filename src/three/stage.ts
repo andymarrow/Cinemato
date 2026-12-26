@@ -183,7 +183,7 @@ export class Stage {
   overview(id: HallId | null) {
     this.lidTo = 1; this.halls.forEach((h) => (h.group.visible = true));
     return this.fly(() => {
-      const hs = this.cinema.halls, h = hs.find((x) => x.id === id) ?? hs[0], y = this.cinema.lv - 2; const land = this.free.w > this.free.h * 1.15; const el = 0.88;
+      const hs = this.cinema.halls, h = hs.find((x) => x.id === id) ?? hs[0], y = this.cinema.lv - 2; const land = this.W > this.H * 1.05; const el = 0.88;
       const l = Math.min(...hs.map((q) => q.x - dims(q).width / 2)), r = Math.max(...hs.map((q) => q.x + dims(q).width / 2)), deep = Math.max(...hs.map((q) => dims(q).length + q.set)) - LOBBY_Z, mid = (l + r) / 2, W = dims(h).width;
       const d = this.fit(land ? r - l + 6 : Math.min(r - l + 3, Math.max(25, W + 5)), deep * (land ? 0.82 : 0.66), 30); const x = land ? mid + (h.x - mid) * 0.25 : mid + (h.x - mid) * 0.93;
       return { p: v3(x + d * 0.13, y + d * Math.sin(el), 1.5 - deep / 2 + d * Math.cos(el)), t: v3(x, y, -deep / 2), fov: 30 };
@@ -276,7 +276,7 @@ export class Stage {
   /** Up until all of Addis lies below. The first time, down out of the evening. */
   above(first = false) {
     const f = this.H / 2 / Math.tan((36 * Math.PI) / 360); this.side = bestSide(this.tops(), Stage.EL, f, this.free.w, this.free.h, this.margin); const was = this.where; this.where = 'city'; this.city.high = true; this.city.facing = this.side; this.wide.near = 20; this.wide.far = 120000; this.window.show = false; const g = this.sky();
-    if (first) this.pose = { p: g.t.clone().add(g.p.clone().sub(g.t).multiplyScalar(1.9)).add(v3(0, 3200, 0)), t: g.t.clone(), fov: 40 }; else if (was === 'cinema') { const s = this.city.spot(this.cinema.id); this.pose = { p: s.p.clone().addScaledVector(s.face, 900).add(v3(0, 700, 0)), t: s.p.clone(), fov: 40 }; }
+    if (first) this.pose = { p: g.t.clone().add(g.p.clone().sub(g.t).multiplyScalar(1.3)).add(v3(0, 900, 0)), t: g.t.clone(), fov: 40 }; else if (was === 'cinema') { const s = this.city.spot(this.cinema.id); this.pose = { p: s.p.clone().addScaledVector(s.face, 900).add(v3(0, 700, 0)), t: s.p.clone(), fov: 40 }; }
     return this.fly(this.sky, first ? 3.2 : 1.6, 0, ABOVE);
   }
   /** From high above down to one cinema. */

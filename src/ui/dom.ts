@@ -12,8 +12,8 @@ const P: Record<string, string> = {
 };
 export function icon(n: keyof typeof P) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(s.namespaceURI, 'path') as SVGPathElement; p.setAttribute('d', P[n]); s.append(p); return s; }
 
-/** Cinemato's own mark: a chair seen from above, facing a line of light. `value` is how much of the line is lit. */
+/** Cinemato's own mark: one red seat in the light of the screen. `value` is how much of the screen is lit. */
 export function mark(value = 1) {
-  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('class', 'mark');
-  const add = (d: string, c: string) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', c); s.append(p); return p; }; add('M16 22H84', 'dark'); const l = add('M50 22H84M50 22H16', 'light'); l.style.strokeDasharray = '34'; l.style.strokeDashoffset = String(34 * (1 - value)); add('M27 50V66Q27 84 45 84H55Q73 84 73 66V50', 'back'); add('M44 50H56Q59 50 59 53V64Q59 69 54 69H46Q41 69 41 64V53Q41 50 44 50Z', 'seat'); return s;
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('class', 'mark'); const add = (d: string, c: string) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', c); s.append(p); return p; };
+  add('M20 14H80L98 88H2Z', 'beam').style.opacity = String(0.25 + 0.75 * value); add('M20 14H80', 'dark'); const l = add('M50 14H80M50 14H20', 'light'); l.style.strokeDasharray = '30 60'; l.style.strokeDashoffset = String(30 * (1 - value)); add('M40 49H60Q67 49 67 56V70Q67 86 50 86Q33 86 33 70V56Q33 49 40 49Z', 'seat'); return s;
 }

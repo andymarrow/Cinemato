@@ -7,7 +7,7 @@ export interface Show { id: string; cinema: CinemaId; film: string; day: string;
 export const FILMS: Film[] = [
   { id: 'doomsday', title: 'Avengers: Doomsday', lines: ['Avengers:', 'Doomsday'], genre: 'action', rating: 'PG-13', minutes: 150, tint: '#12a566', trailer: 'Wb8Tq_HD4E8' },
   { id: 'jumanji', title: 'Jumanji: Open World', lines: ['Jumanji:', 'Open World'], genre: 'comedy', rating: 'PG-13', minutes: 126, tint: '#e8930c', trailer: 'nIw1O3zvOfE' },
-  { id: 'birds', title: 'The Angry Birds Movie 3', lines: ['The Angry', 'Birds Movie 3'], genre: 'animation', rating: 'PG-13', minutes: 98, tint: '#e5402a', trailer: 'FjYzudbOzlY' },
+  { id: 'birds', title: 'The Angry Birds Movie 3', lines: ['The Angry', 'Birds Movie 3'], genre: 'animation', rating: 'PG', minutes: 98, tint: '#e5402a', trailer: 'FjYzudbOzlY' },
   { id: 'mayaye', title: 'Mayaye', lines: ['Mayaye'], am: 'ማያዬ', genre: 'drama', minutes: 111, tint: '#d9a441', trailer: '9sCDyZEs7vU' },
   { id: 'kifle', title: 'Yekifle Tarik', lines: ['Yekifle', 'Tarik'], am: 'የክፍሌ ታሪክ', genre: 'drama', tint: '#4f7fd0', trailer: 'ZUjx5-UUmf4', keep: [0.92, 0.69] },
 ];
