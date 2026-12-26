@@ -295,11 +295,19 @@ def probes(h):
         for j in range(NZ):
             for i in range(NX): c = add((((i + .5) / NX - .5) * (d['W'] - .5), f((j + .5) / NZ * d['L']) + 1.16, (j + .5) / NZ * d['L']), n, .03); q = [add(add(c, a, x * .03), b, y * .03) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; X, Y = (k * NX + i) / (5 * NX), j / NZ; e = [(X, Y), (X + 1 / (5 * NX), Y), (X + 1 / (5 * NX), Y + 1 / NZ), (X, Y + 1 / NZ)]; s = cross(add(q[1], q[0], -1), add(q[2], q[0], -1)); flip = sum(x * y for x, y in zip(s, n)) < 0; me.poly(q[::-1] if flip else q, w, e[::-1] if flip else e)
     o = me.build('probes'); o.data.uv_layers.active = o.data.uv_layers['tile']; o.data.uv_layers['tile'].active_render = True; return o
+def mend(g):
+    """Cards at the far ends of a curved, steep hall can sink into the steps and go black. Fill them from the rows before and behind."""
+    for k in range(5):
+        f = g[:, k * NX:(k + 1) * NX]; l = f.mean(2); bad = (l < .72 * np.median(l, 0)[None]) & (l < .72 * np.median(l, 1)[:, None])
+        for x in range(NX):
+            ok = np.flatnonzero(~bad[:, x])
+            if 1 < len(ok) < len(l): f[:, x] = np.stack([np.interp(np.arange(len(l)), ok, f[ok, x, c]) for c in range(3)], 1)
+    return g
 def felt(h):
     a = bake(probes(h), 5 * NX * 8, 96, h['id'] + '_felt')        # square sheet; every card is 8 texels wide
     if a is None: return
     a = a[::-1]; n = a.shape[0]; g = np.stack([[a[j * n // NZ + 3:(j + 1) * n // NZ - 3, i * 8 + 2:i * 8 + 6].mean((0, 1)) for i in range(5 * NX)] for j in range(NZ)]); print('felt', [g[:, k * NX:(k + 1) * NX].mean().round(3) for k in range(5)], flush=True)
-    import cv2; c = (np.clip(g / 4, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8); cv2.imwrite(f"{OUT}/{h['id']}_felt.webp", c[:, :, ::-1], [cv2.IMWRITE_WEBP_QUALITY, 101])
+    import cv2; g = mend(g); c = (np.clip(g / 4, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8); cv2.imwrite(f"{OUT}/{h['id']}_felt.webp", c[:, :, ::-1], [cv2.IMWRITE_WEBP_QUALITY, 101])
 
 if __name__ == '__main__':
     quick = '--quick' in sys.argv; ids = [a for a in sys.argv if a in [h['id'] for h in HALLS]] or [h['id'] for h in HALLS]
