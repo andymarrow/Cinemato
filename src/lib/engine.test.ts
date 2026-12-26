@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Loop, Pace } from './loop.ts';
 import { Quality } from './quality.ts';
+import { again, Missing, thrifty } from './again.ts';
+import { here, LIFE } from './here.ts';
 import { Trip } from './trip.ts';
 import { Attempt } from './attempt.ts';
 import { store } from './store.ts';
@@ -44,3 +46,13 @@ test('a weak phone settles on the best level it can keep up with, glass first', 
   assert.equal(drive((l) => (l >= 1 ? 16.7 : 30), 15).q.level, 1); const p = drive((l) => (l >= 4 ? 16.7 : 34 - l * 2), 15); assert.equal(p.q.level, 4); assert.equal(p.kept(), 4); assert.equal(drive(() => 60, 12).q.level, 0); assert.equal(drive((l) => 90 - l * 11, 20).q.level, 6);
 });
 test('with room to spare it tries one step back up, and does not insist', () => { const p = drive((l) => (l >= 2 ? 16.7 : 30), 70, 3); assert.equal(p.q.level, 2); const n = p.seen.length; p.run(60); assert.equal(p.seen.length, n); assert.equal(drive(() => 16.7, 90, 2).q.level, 0); });
+test('a file that got lost on the way is asked for again, one that does not exist is not', async () => {
+  const run = async (fails: number, e: Error) => { let n = 0; const pauses: number[] = []; const r = await again(async () => { if (n++ < fails) throw e; return 'file'; }, [400, 1600], async (ms) => pauses.push(ms)).catch((x) => x); return { n, r, pauses }; };
+  assert.deepEqual(await run(2, new Error('lost')), { n: 3, r: 'file', pauses: [400, 1600] }); assert.equal((await run(9, new Error('lost'))).n, 3); assert.equal((await run(9, new Missing('x'))).n, 1);
+});
+test('nothing is fetched ahead for somebody on a slow or paid connection', () => { const on = (connection: object) => thrifty({ connection }); assert.equal(on({ effectiveType: '3g' }), true); assert.equal(on({ effectiveType: 'slow-2g' }), true); assert.equal(on({ effectiveType: '4g' }), false); assert.equal(on({ effectiveType: '4g', saveData: true }), true); assert.equal(thrifty({}), false); });
+test('seats being chosen survive a restart for as long as the desk holds them', () => {
+  const m = new Map<string, string>(), box = () => ({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }); const h = { show: 's', seats: ['A1', 'A2'], focus: 'A2' }, t = 1e12;
+  const me = here.holder(t, box); here.keep(h, t, box); assert.deepEqual({ ...here.last(t + LIFE - 1, box), at: 0 }, { ...h, at: 0 }); assert.equal(here.last(t + LIFE, box), null); assert.equal(here.holder(t + 60e3, box), me); assert.equal(here.holder(t + 60e3 + LIFE - 1, box), me); assert.notEqual(here.holder(t + 60e3 + 3 * LIFE, box), me); here.drop(box); assert.equal(here.last(t, box), null);
+  m.set('century.here', '{broken'); assert.equal(here.last(t, box), null); const none = () => { throw new Error('denied'); }; here.keep(h, t, none); assert.equal(here.last(t, none), null); assert.match(here.holder(t, none), /^[\w-]{36}$/);
+});

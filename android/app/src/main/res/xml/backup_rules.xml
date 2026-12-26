@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names, phone numbers and tickets stay on the phone; they are not copied to a backup in the cloud. -->
+<full-backup-content>
+    <exclude domain="root" path="app_webview" />
+</full-backup-content>

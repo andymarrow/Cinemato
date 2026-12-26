@@ -1,6 +1,7 @@
 import { sampleAudience } from './audience.ts';
 import { Attempt } from './attempt.ts';
 import { findShow, isOpen, type Show } from './programme.ts';
+import { here } from './here.ts';
 import { store } from './store.ts';
 
 export interface Booking { code: string; show: Show; seats: string[]; name: string; phone: string; total: number; at: number; view?: string; preview: boolean }
@@ -47,7 +48,7 @@ class LocalDesk implements Desk {
 
 /** Talks to server/. Seats are held while you type, so nobody loses them at the last step. */
 class RemoteDesk implements Desk {
-  private holder = crypto.randomUUID(); private attempt = new Attempt();
+  private holder = here.holder(); private attempt = new Attempt();
   private base: string;
   constructor(base: string) { this.base = base; }
   private async call(method: string, path: string, body?: unknown) {
@@ -61,7 +62,7 @@ class RemoteDesk implements Desk {
     return j;
   }
   async taken(show: Show) { return new Set<string>((await this.call('GET', `/shows/${show.id}/seats?holder=${this.holder}`)).taken); }
-  async hold(show: Show, seats: string[]) { await this.call('PUT', '/holds', { holder: this.holder, show: show.id, seats }); }
+  async hold(show: Show, seats: string[]) { await this.call('PUT', '/holds', { holder: this.holder, show: show.id, seats }); this.holder = here.holder(); }
   async release() { await this.call('DELETE', `/holds/${this.holder}`).catch(() => {}); }
   async book(show: Show, seats: string[], name: string, phone: string) {
     const wish = { holder: this.holder, show: show.id, seats, name, phone }; let b;

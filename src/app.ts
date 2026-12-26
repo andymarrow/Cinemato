@@ -7,11 +7,13 @@ import { el, icon, mark } from './ui/dom';
 import { lens, morph, polish, slider, touchLight } from './ui/glass';
 import { lang, setLang, t, tc } from './lib/i18n';
 import { dateLabel, timeLabel } from './lib/time';
-import { FILMS, filmOf, filmsAt, isOpen, openDays, showsOn, type Film, type Show } from './lib/programme';
+import { FILMS, filmOf, findShow, filmsAt, isOpen, openDays, showsOn, type Film, type Show } from './lib/programme';
 import { aisleTo, CINEMAS, cinemaOf, dims, hallOf, MAX_PARTY, pickBlock, seatsOf, viewFrom, type Cinema, type CinemaId, type HallId, type Seat } from './lib/layout';
 import { cleanPhone, desk, keep, Enough, Offline, saved, SeatsTaken, type Booking } from './lib/booking';
 import { store } from './lib/store';
 import { Trip } from './lib/trip';
+import { here, type Here } from './lib/here';
+import { thrifty } from './lib/again';
 import { Trailer } from './ui/trailer';
 import { airAt, fx, place, room, setSound, soundOn, wake } from './sound';
 import { clock, vSky, whenNext } from './ui/sky';
@@ -28,7 +30,7 @@ const ROUND = [...CINEMAS].sort((a, b) => a.at[0] - b.at[0]);
 const nameOf = (f: Film) => (lang === 'am' && f.am) || f.title; const linesOf = (f: Film) => (lang === 'am' && f.am ? [f.am] : f.lines); const placeName = (c: Cinema) => (lang === 'am' ? c.am : c.name);
 
 export class App {
-  stage = new Stage(document.getElementById('stage') as HTMLCanvasElement); ui = document.getElementById('ui')!; screen: Screen = 'loading';
+  stage!: Stage; ui = document.getElementById('ui')!; screen: Screen = 'loading';
   cinema: Cinema = cinemaOf(store.get('century.cinema') ?? 'century'); film: Film = FILMS[0]; day = openDays(this.cinema.id)[0]; show?: Show; taken = new Set<string>(); party = 2; seats: Seat[] = []; focus?: Seat; me = { name: '', phone: '' }; ticket?: Booking; busy = false;
   private gyro?: { x: number; y: number }; private toastTimer = 0; /** Where we are; see Trip. */ private trip = new Trip(); /** The curtain is down between two places. */ private covered = false; private booking = false;
 
@@ -38,18 +40,29 @@ export class App {
     setLang(lang); const loader = document.getElementById('loader')!; const paint = (f: number) => { loader.replaceChildren(mark(f), el('p', { class: 'word' }, 'Cinemato')); loader.setAttribute('aria-valuenow', String(Math.round(f * 100))); }; paint(0.04);
     this.me = { ...this.me, ...store.read('century.me', {}) };
     if (Capacitor.isNativePlatform()) { StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {}); StatusBar.setStyle({ style: Style.Dark }).catch(() => {}); Native.addListener('backButton', () => { if (!this.back()) Native.exitApp(); }); }
+    try { this.stage = new Stage(document.getElementById('stage') as HTMLCanvasElement); } catch (e) { console.error(e); loader.replaceChildren(el('p', { role: 'alert' }, t().noPicture)); return; }
+    const was = here.last();
     try { this.eve = tonight() ?? undefined; if (this.eve) this.cinema = cinemaOf(hallOf(this.eve.ticket.show.hall).cinema); await this.stage.load(FILMS.map((f) => f.id), import.meta.env.BASE_URL + 'assets/', this.cinema.id, paint); }
     catch (e) { console.error(e); loader.replaceChildren(el('p', {}, t().failed), el('button', { class: 'cta', onclick: () => location.reload() }, t().retry)); return; }
     this.settle(); this.stage.projector.onTick = () => fx.countdown(); this.stage.projector.onLeaderEnd = () => { room(1); this.reel?.play(!soundOn()); };
-    this.stage.onSlow = (lite) => document.body.classList.toggle('lite', lite); this.input(); this.shine(1); if (this.eve) { this.settle(); this.go('city'); this.stage.toCity(this.cinema.id, true); } else { this.go('sky'); this.stage.above(true); } this.stage.start(); await wait(150); loader.classList.add('gone'); setTimeout(() => loader.remove(), 900); this.stage.rest().then(() => { if (this.eve) this.onward().catch(() => {}); }).catch(() => {});
+    this.stage.onSlow = (lite) => document.body.classList.toggle('lite', lite); this.input(); this.shine(1); if (!this.eve && was && (await this.resume(was, paint))) { /* back where you were */ } else if (this.eve) { this.settle(); this.go('city'); this.stage.toCity(this.cinema.id, true); } else { this.go('sky'); this.stage.above(true); } this.stage.start(); await wait(150); loader.classList.add('gone'); setTimeout(() => loader.remove(), 900); this.stage.rest().then(() => { if (this.eve) this.onward().catch(() => {}); }).catch(() => {});
     touchLight(); addEventListener('resize', () => { this.measure(); polish(this.ui); });
   }
 
+  /** The phone had cleared the page away while you were choosing: straight back to those seats. */
+  private async resume(h: Here, paint: (f: number) => void) {
+    const show = findShow(h.show); if (!show || !isOpen(show)) return false; const hall = hallOf(show.hall), c = cinemaOf(hall.cinema); try { await this.stage.open(c.id, paint); } catch (e) { console.error(e); return false; }
+    this.cinema = c; this.day = show.day; this.take(filmOf(show.film)); this.party = Math.min(MAX_PARTY, h.seats.length); this.stage.dropIn(); this.stage.start(); await this.enter(show); if (this.show !== show) { this.toProgramme(); return true; }
+    const s = seatsOf(hall).filter((x) => h.seats.includes(x.id) && !this.taken.has(x.id)); if (s.length === h.seats.length) this.pick(s, s.find((x) => x.id === h.focus) ?? s[0]); return true;
+  }
+  private mind() { const at = this.screen; if ((at === 'seats' || at === 'sit' || at === 'details') && this.show && this.seats.length) here.keep({ show: this.show.id, seats: this.seats.map((s) => s.id), focus: this.focus?.id }); else if (at !== 'loading') here.drop(); }
+
   // ---- moving between places -------------------------------------------
+  private origin: Screen = 'sky'; /** Where the tickets were opened from. */
   go(s: Screen) {
-    if (s !== this.screen) { this.trip.move(); this.busy = false; } this.screen = s; this.stage.settle(s === 'tickets' ? 900 : s === 'ticket' ? 12000 : 0); this.feel(); document.body.dataset.screen = s; const v = { loading: () => el('div'), sky: () => vSky(this), city: () => this.vCity(), street: () => this.vStreet(), programme: () => this.vProgramme(), seats: () => this.vSeats(), sit: () => this.vSit(), details: () => this.vDetails(), ticket: () => this.vTicket(), way: () => this.vWay(), tickets: () => this.vTickets() }[s]();
+    if (s === 'tickets' && this.screen !== s && this.screen !== 'ticket') this.origin = this.screen; if (s !== this.screen) { this.trip.move(); this.busy = false; } this.screen = s; this.stage.settle(s === 'tickets' ? 900 : s === 'ticket' ? 12000 : 0); this.feel(); document.body.dataset.screen = s; const v = { loading: () => el('div'), sky: () => vSky(this), city: () => this.vCity(), street: () => this.vStreet(), programme: () => this.vProgramme(), seats: () => this.vSeats(), sit: () => this.vSit(), details: () => this.vDetails(), ticket: () => this.vTicket(), way: () => this.vWay(), tickets: () => this.vTickets() }[s]();
     if (s !== 'sit') this.closeReel(); const old = this.ui.firstElementChild; v.classList.add('view', 'v-' + s); const panel = v.querySelector<HTMLElement>('.slab'), was = old?.querySelector<HTMLElement>('.slab'); panel?.prepend(el('i', { class: 'skin' })); this.ui.prepend(v);
-    if (panel) morph(panel, was?.getBoundingClientRect()); if (old) { if (panel) was?.classList.add('kept'); old.classList.add('out'); old.setAttribute('inert', ''); setTimeout(() => old.remove(), 380); } polish(v); this.measure();
+    if (panel) morph(panel, was?.getBoundingClientRect()); if (old) { if (panel) was?.classList.add('kept'); old.classList.add('out'); old.setAttribute('inert', ''); setTimeout(() => old.remove(), 380); } polish(v); this.measure(); this.mind();
   }
   /** Redraws in place, without the entrance. */
   redraw() { const old = this.ui.firstElementChild; this.go(this.screen); this.ui.firstElementChild!.classList.add('still'); old?.remove(); }
@@ -75,7 +88,7 @@ export class App {
       case 'sit': this.stand(); return true;
       case 'details': this.toSit(); return true;
       case 'ticket': this.toProgramme(); return true;
-      case 'tickets': if (this.stage.where !== 'city') this.toProgramme(); else if (this.stage.high) this.go('sky'); else { this.go('city'); this.stage.choose(this.cinema.id); } return true;
+      case 'tickets': if (this.stage.where !== 'city') { if (this.origin === 'street') this.go('street'); else this.toProgramme(); } else if (this.stage.high) this.go('sky'); else { this.go('city'); this.stage.choose(this.cinema.id); } return true;
       case 'way': this.stage.clearRoute(); this.openTicket(this.ticket!); return true;
       default: return false;
     }
@@ -112,7 +125,7 @@ export class App {
       const c = this.cinema, n = this.next(c); title.replaceChildren(el('h1', { class: (placeName(c).length > 15 ? 'long ' : '') + (dir ? (dir > 0 ? 'in-r' : 'in-l') : '') }, el('span', {}, placeName(c)))); area.textContent = [lang === 'am' ? c.areaAm : c.area, !c.posted && L.sample].filter(Boolean).join('   ');
       dots.replaceChildren(...ROUND.map((x) => el('button', { 'aria-label': placeName(x), 'aria-current': String(x === c), onclick: () => pick(x) })));
       when.hidden = !n; if (n) { when.replaceChildren(el('span', {}, el('small', {}, dayWord(n.day, lang) || L.next), nameOf(filmOf(n.film))), el('b', {}, clock(n)), icon('right')); when.onclick = () => this.straight(n); when.onpointerdown = () => this.light.hold(hourOf(n.time)); when.onpointerleave = when.onpointercancel = () => { if (!this.busy && this.screen === 'city') this.light.hold(); }; }
-      clearTimeout(this.ahead); this.ahead = window.setTimeout(() => { if (this.screen === 'city') this.stage.fetch(c.id).catch(() => {}); }, 1500);
+      clearTimeout(this.ahead); if (!thrifty()) this.ahead = window.setTimeout(() => { if (this.screen === 'city') this.stage.fetch(c.id).catch(() => {}); }, 1500);
     };
     const pick = (c: Cinema) => { if (this.busy || c === this.cinema) return; const d = ROUND.indexOf(c) - ROUND.indexOf(this.cinema); this.cinema = c; store.set('century.cinema', c.id); this.settle(); this.follow(); fx.tick(); fill(d); this.stage.choose(c.id); };
     const step = (d: number) => { const c = ROUND[ROUND.indexOf(this.cinema) + d]; if (c) pick(c); else { title.classList.remove('nudge'); void title.offsetWidth; title.classList.add('nudge'); } }; this.travel = step;
@@ -225,7 +238,7 @@ export class App {
       el('section', { class: 'slab' }, count, el('button', { class: 'cta', onclick: () => this.toDetails() }, el('span', {}, L.go), el('span', { class: 'sum' }))), el('div', { class: 'tag', hidden: true }));
     queueMicrotask(() => this.syncSeats()); return v;
   }
-  pick(seats: Seat[], focus: Seat) { this.seats = seats; this.focus = focus; this.stage.halls.get(this.show!.hall)!.select(seats.map((s) => s.id)); this.stage.watch(focus); this.syncSeats(); }
+  pick(seats: Seat[], focus: Seat) { this.seats = seats; this.focus = focus; this.stage.halls.get(this.show!.hall)!.select(seats.map((s) => s.id)); this.stage.watch(focus); this.syncSeats(); this.mind(); }
   syncSeats() {
     const v = this.ui.firstElementChild!; const q = (s: string) => v.querySelector<HTMLElement>(s); if (!this.focus || !this.show) return; const w = viewFrom(hallOf(this.show.hall), this.focus);
     const id = q('.id'), say = q('.say'), sum = q('.sum'); if (id) id.textContent = this.label(); if (say) say.replaceChildren(el('span', {}, t().verdict[w.verdict]), el('small', {}, t().metres(Math.round(w.distance)))); if (sum) sum.textContent = `${(this.seats.length * this.show.price).toLocaleString('en')} ${t().birr}`; const take = q('.take'); if (take) take.textContent = this.seats.length > 1 ? t().takeN : t().take;

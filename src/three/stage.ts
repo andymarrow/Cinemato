@@ -12,10 +12,12 @@ import { City } from './city';
 import { Loop, Pace } from '../lib/loop';
 import { Quality } from '../lib/quality';
 import { store } from '../lib/store';
+import { again, Missing } from '../lib/again';
 import { bestSide, stand, type P3 } from '../lib/above';
 import { setHour } from './outdoors';
 import { CINEMAS, LOBBY_Z, EYE, aisleTo, cinemaOf, dims, type Cinema, type CinemaId, type Hall, type HallId, type Seat } from '../lib/layout';
 
+/** New models and pictures get a new address, so that nobody sees new code with old ones. */ const V = `?v=${__ASSETS__}`;
 type Meshes = THREE.Mesh[];
 type Files = { c: Cinema; mall: Meshes; T: Record<string, THREE.Texture>; bin: Int16Array; map: TownMap; place: Place; H: { h: Hall; geo: Meshes; house: THREE.Texture; film: THREE.Texture }[] };
 export interface Rect { x: number; y: number; w: number; h: number; r?: number }
@@ -65,21 +67,21 @@ export class Stage {
   /** Small phones get the paint of cars and the clothes of people at half size: they never fill the display there. */
   private share = (name: string) => (w: number) => (this.modest && w > 512) || (this.small && ((w > 1024 && /^vehicles/.test(name)) || (w > 512 && /^person/.test(name)))) ? 0.5 : 1;
   private tex = async (name: string, o: { flip?: boolean; data?: boolean; tile?: boolean; uv1?: boolean } = {}) => {
-    const url = `${this.base}${name}.webp`, far = name.startsWith('city/') || name.endsWith('/front'); let t: THREE.Texture | undefined; if (!far) t = await this.pictures.load(fetch(url).then((r) => { if (!r.ok) throw new Error(name); return r.blob(); }), !!o.flip, this.share(name));
-    else { t = (await this.tl.loadAsync(url)) as THREE.Texture; const im = t.image as HTMLImageElement; if (this.modest && im.width > 512) { const c = document.createElement('canvas'); c.width = im.width / 2; c.height = im.height / 2; c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height); t.image = c; } t.flipY = !!o.flip; } // the city comes back often: the browser keeps those
+    const url = `${this.base}${name}.webp${V}`, far = name.startsWith('city/') || name.endsWith('/front'); let t: THREE.Texture | undefined; if (!far) t = await this.pictures.load(this.file(name + '.webp', (r) => r.blob()), !!o.flip, this.share(name));
+    else { t = (await again(() => this.tl.loadAsync(url))) as THREE.Texture; const im = t.image as HTMLImageElement; if (this.modest && im.width > 512) { const c = document.createElement('canvas'); c.width = im.width / 2; c.height = im.height / 2; c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height); t.image = c; } t.flipY = !!o.flip; } // the city comes back often: the browser keeps those
     t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = o.uv1 ? (/(mall|site)$/.test(name) ? 4 : 2) : this.small ? 4 : 8; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.uv1) t.channel = 1; return t;
   };
   private model = async (name: string): Promise<Meshes> => {
     const loose = (g: THREE.BufferGeometry) => { for (const [k, a] of Object.entries(g.attributes)) { const c = a.itemSize, f = new Float32Array(a.count * c); for (let i = 0; i < a.count; i++) for (let j = 0; j < c; j++) f[i * c + j] = a.getComponent(i, j); g.setAttribute(k, new THREE.BufferAttribute(f, c)); } return g; };
-    const g = await this.gl.loadAsync(`${this.base}${name}.glb`); g.scene.updateMatrixWorld(true); const out: Meshes = []; g.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry = loose(o.geometry).applyMatrix4(o.matrixWorld); o.userData.of = o.parent && o.parent !== g.scene ? o.parent.name : o.name; out.push(o); } }); return out;
+    const g = await this.gl.parseAsync(await this.file(name + '.glb', (r) => r.arrayBuffer()), ''); g.scene.updateMatrixWorld(true); const out: Meshes = []; g.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry = loose(o.geometry).applyMatrix4(o.matrixWorld); o.userData.of = o.parent && o.parent !== g.scene ? o.parent.name : o.name; out.push(o); } }); return out;
   };
-  private file = async (name: string) => { const r = await fetch(this.base + name); if (!r.ok) throw new Error(name); return r; };
+  private file = <T>(name: string, take: (r: Response) => Promise<T>): Promise<T> => again(async () => { const r = await fetch(this.base + name + V); if (!r.ok) throw r.status < 500 ? new Missing(name) : new Error(name); return take(r); });
 
   /** The city alone, so that something can be seen soon. The rest follows while the person looks around. */
   async load(films: string[], base: string, first: CinemaId, progress: (f: number) => void) {
-    this.base = base; let n = 0; const { tex, file } = this, size = { land: 1, blocks: 4, roads: 1, ground: 18, near: 1, front: 0.3, film: 0.4 }; let total = 0; const T = <X>(w: number, p: Promise<X>) => { total += w; return p.then((x) => { progress(Math.min(1, (n += w) / total)); return x; }); }, buf = (x: string, w: number) => T(w, file(x).then((r) => r.arrayBuffer()));
-    const [S, land, blocks, roads, ground, fronts, close] = await Promise.all([Promise.all(films.map((f) => T(size.film, tex('film-' + f, { flip: true })))), buf('city/land.bin', size.land), buf('city/blocks.bin', size.blocks), buf('city/roads.bin', size.roads), T(size.ground, tex('city/ground')), Promise.all(CINEMAS.map((c) => T(size.front, tex(c.id + '/front', { flip: true })))), T(size.near, tex('city/' + first))] as const);
-    this.projector = new Projector(Object.fromEntries(films.map((f, i) => [f, S[i]]))); ground.anisotropy = 8; close.anisotropy = 8; const near = CINEMAS.map((c) => (c.id === first ? close : null)); this.city = new City({ ground, land, blocks, roads, fronts, near }, this.modest);
+    this.base = base; let n = 0; const { tex, file } = this, size = { land: 1, blocks: 4, roads: 1, ground: 18, near: 1, front: 0.3, film: 0.4 }; let total = 0; const T = <X>(w: number, p: Promise<X>) => { total += w; return p.then((x) => { progress(Math.min(1, (n += w) / total)); return x; }); }, buf = (x: string, w: number) => T(w, file(x, (r) => r.arrayBuffer()));
+    const [S, land, blocks, roads, ground, fronts, close] = await Promise.all([Promise.all(films.map((f) => T(size.film, tex('film-' + f, { flip: true }).catch(() => null)))), buf('city/land.bin', size.land), buf('city/blocks.bin', size.blocks), buf('city/roads.bin', size.roads), T(size.ground, tex('city/ground')), Promise.all(CINEMAS.map((c) => T(size.front, tex(c.id + '/front', { flip: true })))), T(size.near, tex('city/' + first))] as const);
+    this.projector = new Projector(Object.fromEntries(films.map((f, i) => [f, S[i]])), (b) => this.pictures.load(b, true, (w) => Math.min(1, 1024 / w)).then((t) => { t.colorSpace = THREE.SRGBColorSpace; return t; })); ground.anisotropy = 8; close.anisotropy = 8; const near = CINEMAS.map((c) => (c.id === first ? close : null)); this.city = new City({ ground, land, blocks, roads, fronts, near }, this.modest);
     this.later = async () => { for (const [i, c] of CINEMAS.entries()) if (!near[i]) { const t = await tex('city/' + c.id).catch(() => null); if (t) { t.anisotropy = 8; near[i] = t; } } };
   }
   private later?: () => Promise<void>; private parts?: Promise<void>; private part = 0;
@@ -102,7 +104,7 @@ export class Stage {
   fetch(id: CinemaId, progress?: (f: number) => void): Promise<Files> {
     if (progress) { this.hear.set(id, progress); progress(this.far.get(id) ?? 0); } const had = this.coming.get(id); if (had) return had; this.far.set(id, 0); const c = cinemaOf(id), d = id + '/', { tex, model, file } = this; let n = 0; const had0 = this.part, tell = () => { const k = (n / total + (had0 < 1 ? this.part : 1)) / 2; this.far.set(id, k); this.hear.get(id)?.(k); }, names = ['mall', 'site', 'lid', 'lobby', 'town', ...(id === 'century' ? ['tower', 'lid_sign'] : [])], total = names.length + 4 + c.halls.length * 3; const t = <X>(p: Promise<X>) => p.then((x) => { n++; tell(); return x; });
     const beat = setInterval(tell, 250), common = this.rest().finally(() => clearInterval(beat));
-    const job = Promise.all([t(model(d + 'mall')), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town' })))), t(file(d + 'town.bin').then((r) => r.arrayBuffer())), t(file(d + 'town.json').then((r) => r.json())), t(file(d + 'place.json').then((r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true }))]); return { h, geo, house, film }; })), common])
+    const job = Promise.all([t(model(d + 'mall')), Promise.all(names.map((x) => t(tex(d + x, { uv1: x !== 'town' })))), t(file(d + 'town.bin', (r) => r.arrayBuffer())), t(file(d + 'town.json', (r) => r.json())), t(file(d + 'place.json', (r) => r.json())), Promise.all(c.halls.map(async (h) => { const [geo, house, film] = await Promise.all([t(model(d + h.id)), t(tex(d + h.id + '_house', { uv1: true })), t(tex(d + h.id + '_film', { uv1: true }))]); return { h, geo, house, film }; })), common])
       .then(([mall, T, bin, map, place, H]) => ({ c, mall, T: Object.fromEntries(names.map((x, i) => [x, T[i]])), bin: new Int16Array(bin), map, place, H }));
     this.coming.set(id, job); job.catch(() => this.coming.delete(id)).finally(() => this.hear.delete(id)); for (const k of this.coming.keys()) if (this.coming.size > 2 && k !== id && k !== this.built?.c.id) { this.coming.get(k)!.then((f) => this.toss(f)).catch(() => {}); this.coming.delete(k); } return job;
   }
