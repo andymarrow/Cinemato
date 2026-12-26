@@ -24,8 +24,8 @@ export class HallModel {
 
     const w = hall.screenW, h = w / SCREEN_RATIO;
     this.screenMat = new THREE.ShaderMaterial({
-      uniforms: { uFilm: light.uFilm, uOn: { value: 1 }, uFilmGain: light.uFilmGain }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform sampler2D uFilm; uniform float uOn, uFilmGain; varying vec2 v; ${TONE} void main(){ vec3 c = textureLod(uFilm, v, 0.).rgb*min(uFilmGain,1.15)*uOn + vec3(.012); gl_FragColor = vec4(dither(pow(clamp(c,0.,1.), vec3(1./2.2))), 1.); }`,
+      uniforms: { uFilm: light.uFilm, uOn: { value: 1 }, uHouse: { value: 1 }, uFilmGain: light.uFilmGain }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform sampler2D uFilm; uniform float uOn, uFilmGain, uHouse; varying vec2 v; ${TONE} void main(){ vec3 c = textureLod(uFilm, v, 0.).rgb*min(uFilmGain,1.15)*uOn; c = mix(c*c*(1.9 - .9*c) + c*.95, c, uHouse) + vec3(.012)*uHouse; /* eyes adapt: in the dark the picture gains punch */ gl_FragColor = vec4(dither(pow(clamp(c,0.,1.), vec3(1./2.2))), 1.); }`,
     });
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.screenMat); screen.position.set(0, hall.screenY + h / 2, 0.08); this.group.add(screen);
 
@@ -78,7 +78,7 @@ export class HallModel {
 
   update(dt: number) {
     const k = 1 - Math.exp(-dt * 3.2); this.house += (this.houseTo - this.house) * k; this.on += (this.onTo - this.on) * k;
-    for (const m of [this.shell, this.seatMat, this.guestMat]) { m.uniforms.uHouse.value = this.house; m.uniforms.uOn.value = this.on; } this.screenMat.uniforms.uOn.value = this.on;
+    for (const m of [this.shell, this.seatMat, this.guestMat]) { m.uniforms.uHouse.value = this.house; m.uniforms.uOn.value = this.on; } this.screenMat.uniforms.uOn.value = this.on; this.screenMat.uniforms.uHouse.value = this.house;
     (this.beam.material as THREE.ShaderMaterial).uniforms.uK.value = Math.max(0, 1 - this.house * 1.6) * this.on;
     if (!this.busy) return;
     let moving = false; const s = this.state.array as Float32Array, e = 1 - Math.exp(-dt * 13);

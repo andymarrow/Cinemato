@@ -40,9 +40,9 @@ export function hallShell(house: THREE.Texture, film: THREE.Texture, screenW: nu
     uniforms: { uTop: { value: top }, tHouse: { value: house }, tFilm: { value: film }, uHouse: { value: 1 }, uOn: { value: 1 }, uScreen: { value: new THREE.Vector2(screenW, screenW / 2.39) }, uFilm: light.uFilm, uFilmGain: light.uFilmGain },
     vertexShader: `varying vec2 vUv; varying vec3 vL; varying float vCam; void main(){ vUv = uv; vL = position; vCam = cameraPosition.y - modelMatrix[3].y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `uniform sampler2D tHouse, tFilm; uniform float uHouse, uOn, uTop; varying float vCam; uniform vec2 uScreen; varying vec2 vUv; varying vec3 vL; ${TONE}${FILMLIGHT}
-      void main(){ if (vCam > uTop && vL.y > uTop - .05) discard; // light fittings vanish with the ceiling
+      void main(){ if (vCam > uTop && vL.y > uTop - .3) discard; // light fittings vanish with the ceiling
         vec3 h = texture2D(tHouse, vUv).rgb; h = mix(vec3(dot(h, vec3(.3,.5,.2))), h, .84); if (h.r > h.b*2.) h *= .74; float strip = smoothstep(.55, 1., max(h.r, max(h.g, h.b)));
-        vec3 c = h*uHouse + h*strip*(1.-uHouse)*.10 + texture2D(tFilm, vUv).rgb*filmLight(vL, uScreen)*uOn;
+        vec3 c = h*uHouse + h*strip*(1.-uHouse)*vec3(.012,.03,.10) + texture2D(tFilm, vUv).rgb*filmLight(vL, uScreen)*uOn;
         gl_FragColor = vec4(dither(tone(c)), 1.); }`,
   });
 }

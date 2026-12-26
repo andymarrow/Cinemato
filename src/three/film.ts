@@ -13,11 +13,12 @@ export class Projector {
   constructor(private stills: Record<string, THREE.Texture>, private base: string) {
     this.blank.needsUpdate = true;
     this.m = new THREE.ShaderMaterial({
-      uniforms: { a: { value: this.blank }, b: { value: this.blank }, k: { value: 1 }, lead: { value: -1 }, t: light.uTime },
+      uniforms: { a: { value: this.blank }, b: { value: this.blank }, raw: { value: new THREE.Vector2() }, k: { value: 1 }, lead: { value: -1 }, t: light.uTime },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }',
       // countdown: the sign's segmented ring, sweeping once a second
-      fragmentShader: `uniform sampler2D a, b; uniform float k, lead, t; varying vec2 v;
-        void main(){ vec3 c = mix(texture2D(a,v).rgb, texture2D(b,v).rgb, k);
+      fragmentShader: `uniform sampler2D a, b; uniform float k, lead, t; uniform vec2 raw; varying vec2 v;
+        vec3 lin(vec3 c, float on){ return mix(c, mix(pow((c + .055)/1.055, vec3(2.4)), c/12.92, step(c, vec3(.04045))), on); } // video arrives still gamma-encoded, stills do not
+        void main(){ vec3 c = mix(lin(texture2D(a,v).rgb, raw.x), lin(texture2D(b,v).rgb, raw.y), k);
           if (lead >= 0.) { vec2 p = (v-.5)*vec2(2.39,1.); float r = length(p), n = floor(lead), f = fract(lead); vec3 g = vec3(.012,.011,.016);
             float an = atan(p.x, p.y)/6.28318; an = an < 0. ? an+1. : an; float seg = floor(an*16.); float ring = smoothstep(.206,.21,r)*smoothstep(.384,.38,r);
             float gap = smoothstep(.0,.05,abs(fract(an*16.)-.5)*-1.+.5); float on = step(seg/16., f);
@@ -51,6 +52,6 @@ export class Projector {
       this.leader += dt; const n = Math.floor(this.leader); if (n !== this.lastTick && n < 3) { this.lastTick = n; this.onTick?.(n); }
       if (this.leader > 3) { this.leader = -1; this.onLeaderEnd?.(); }
     }
-    this.m.uniforms.lead.value = this.leader; r.setRenderTarget(this.target); r.render(this.scene, this.cam); r.setRenderTarget(null);
+    const u = this.m.uniforms; u.raw.value.set(+!!u.a.value.isVideoTexture, +!!u.b.value.isVideoTexture); u.lead.value = this.leader; r.setRenderTarget(this.target); r.render(this.scene, this.cam); r.setRenderTarget(null);
   }
 }
