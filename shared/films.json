@@ -1,0 +1,15 @@
+{"films": [
+ {"id": "doomsday", "title": "Avengers: Doomsday", "minutes": 150},
+ {"id": "jumanji", "title": "Jumanji: Open World", "minutes": 126},
+ {"id": "birds", "title": "The Angry Birds Movie 3", "minutes": 98},
+ {"id": "mayaye", "title": "Mayaye", "am": "ማያዬ", "minutes": 111},
+ {"id": "kifle", "title": "Yekifle Tarik", "am": "የክፍሌ ታሪክ"},
+ {"id": "laboro", "title": "Laboro", "am": "ላቦሮ", "minutes": 106},
+ {"id": "odyssey", "title": "The Odyssey", "minutes": 172},
+ {"id": "spiderman", "title": "Spider-Man: Brand New Day", "minutes": 145},
+ {"id": "focker", "title": "Focker In-Law", "minutes": 105},
+ {"id": "hexed", "title": "Hexed", "minutes": 63},
+ {"id": "ebenezer", "title": "Ebenezer", "minutes": 116},
+ {"id": "clayface", "title": "Clayface", "minutes": 110},
+ {"id": "wildwood", "title": "Wildwood", "minutes": 130}
+]}
