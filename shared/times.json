@@ -1,5 +1,5 @@
 {
- "read": "2026-12-27T13:37:04Z",
+ "read": "2026-12-27T19:52:29Z",
  "cinemas": {
   "century": {
    "channel": "century_cinema",
@@ -144,6 +144,198 @@
        "film": "doomsday",
        "hall": "C3",
        "time": "19:00",
+       "format": "2D"
+      }
+     ]
+    },
+    "2026-12-28": {
+     "post": 2394,
+     "at": "2026-12-27T16:15:44Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "C3",
+       "time": "13:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "17:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C3",
+       "time": "19:30",
+       "format": "2D"
+      }
+     ]
+    },
+    "2026-12-29": {
+     "post": 2394,
+     "at": "2026-12-27T16:15:44Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "C3",
+       "time": "13:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "17:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C3",
+       "time": "19:30",
+       "format": "2D"
+      }
+     ]
+    },
+    "2026-12-30": {
+     "post": 2394,
+     "at": "2026-12-27T16:15:44Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "C3",
+       "time": "13:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "17:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C3",
+       "time": "19:30",
+       "format": "2D"
+      }
+     ]
+    },
+    "2026-12-31": {
+     "post": 2394,
+     "at": "2026-12-27T16:15:44Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "12:00",
+       "format": "2D"
+      },
+      {
+       "film": "birds",
+       "hall": "C3",
+       "time": "13:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "15:00",
+       "format": "2D"
+      },
+      {
+       "film": "jumanji",
+       "hall": "C3",
+       "time": "17:15",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C1",
+       "time": "18:00",
+       "format": "2D"
+      },
+      {
+       "film": "doomsday",
+       "hall": "C3",
+       "time": "19:30",
        "format": "2D"
       }
      ]
@@ -547,6 +739,144 @@
        "time": "21:00"
       }
      ]
+    },
+    "2026-12-28": {
+     "post": 536,
+     "at": "2026-12-27T17:59:47Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "11:00"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R2",
+       "time": "11:00"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "13:30"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R1",
+       "time": "14:00"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R1",
+       "time": "16:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "16:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "18:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "19:00"
+      }
+     ]
+    },
+    "2026-12-29": {
+     "post": 536,
+     "at": "2026-12-27T17:59:47Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "11:00"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R2",
+       "time": "11:00"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "13:30"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R1",
+       "time": "14:00"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R1",
+       "time": "16:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "16:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "18:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "19:00"
+      }
+     ]
+    },
+    "2026-12-30": {
+     "post": 536,
+     "at": "2026-12-27T17:59:47Z",
+     "shows": [
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "11:00"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R2",
+       "time": "11:00"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "13:30"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R1",
+       "time": "14:00"
+      },
+      {
+       "film": "jumanji",
+       "hall": "R1",
+       "time": "16:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "16:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "18:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "19:00"
+      }
+     ]
     }
    }
   },
@@ -636,6 +966,30 @@
        "time": "20:30"
       }
      ]
+    },
+    "2026-12-28": {
+     "post": 2392,
+     "at": "2026-12-27T16:17:09Z",
+     "unread": true,
+     "shows": []
+    },
+    "2026-12-29": {
+     "post": 2392,
+     "at": "2026-12-27T16:17:09Z",
+     "unread": true,
+     "shows": []
+    },
+    "2026-12-30": {
+     "post": 2392,
+     "at": "2026-12-27T16:17:09Z",
+     "unread": true,
+     "shows": []
+    },
+    "2026-12-31": {
+     "post": 2392,
+     "at": "2026-12-27T16:17:09Z",
+     "unread": true,
+     "shows": []
     }
    }
   },
