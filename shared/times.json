@@ -1,5 +1,5 @@
 {
- "read": "2026-12-26T22:02:17Z",
+ "read": "2026-12-27T13:37:04Z",
  "cinemas": {
   "century": {
    "channel": "century_cinema",
@@ -586,6 +586,53 @@
       {
        "film": "kifle",
        "hall": "A1",
+       "time": "20:30"
+      }
+     ]
+    },
+    "2026-12-27": {
+     "post": 2391,
+     "at": "2026-12-27T07:18:06Z",
+     "split": true,
+     "shows": [
+      {
+       "film": "mayaye",
+       "hall": "A1",
+       "time": "13:00"
+      },
+      {
+       "film": "laboro",
+       "hall": "A2",
+       "time": "14:00"
+      },
+      {
+       "film": "mayaye",
+       "hall": "A1",
+       "time": "15:00"
+      },
+      {
+       "film": "laboro",
+       "hall": "A2",
+       "time": "16:10"
+      },
+      {
+       "film": "mayaye",
+       "hall": "A1",
+       "time": "17:10"
+      },
+      {
+       "film": "gushin",
+       "hall": "A2",
+       "time": "18:20"
+      },
+      {
+       "film": "mayaye",
+       "hall": "A1",
+       "time": "19:10"
+      },
+      {
+       "film": "laboro",
+       "hall": "A2",
        "time": "20:30"
       }
      ]
