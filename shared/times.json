@@ -1,57 +1,9 @@
 {
- "read": "2026-12-27T19:52:29Z",
+ "read": "2026-12-28T01:21:32Z",
  "cinemas": {
   "century": {
    "channel": "century_cinema",
    "days": {
-    "2026-12-25": {
-     "post": 2389,
-     "at": "2026-12-23T17:01:35Z",
-     "shows": [
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "12:00",
-       "format": "2D"
-      },
-      {
-       "film": "birds",
-       "hall": "C3",
-       "time": "13:00",
-       "format": "2D"
-      },
-      {
-       "film": "jumanji",
-       "hall": "C3",
-       "time": "14:45",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "15:00",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C3",
-       "time": "17:00",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "18:00",
-       "format": "2D"
-      },
-      {
-       "film": "jumanji",
-       "hall": "C3",
-       "time": "19:45",
-       "format": "2D"
-      }
-     ]
-    },
     "2026-12-26": {
      "post": 2393,
      "at": "2026-12-25T18:42:28Z",
@@ -345,12 +297,6 @@
   "gast": {
    "channel": "gastcinema",
    "days": {
-    "2026-12-25": {
-     "post": 4991,
-     "at": "2026-12-23T18:08:06Z",
-     "unread": true,
-     "shows": []
-    },
     "2026-12-26": {
      "post": 4994,
      "at": "2026-12-25T18:40:51Z",
@@ -626,18 +572,30 @@
        "format": "2D"
       }
      ]
+    },
+    "2026-12-28": {
+     "post": 4997,
+     "at": "2026-12-27T21:53:38Z",
+     "unread": true,
+     "shows": []
+    },
+    "2026-12-29": {
+     "post": 4997,
+     "at": "2026-12-27T21:53:38Z",
+     "unread": true,
+     "shows": []
+    },
+    "2026-12-30": {
+     "post": 4997,
+     "at": "2026-12-27T21:53:38Z",
+     "unread": true,
+     "shows": []
     }
    }
   },
   "garad": {
    "channel": "garadmulticinema",
    "days": {
-    "2026-12-25": {
-     "post": 531,
-     "at": "2026-12-23T13:00:05Z",
-     "unread": true,
-     "shows": []
-    },
     "2026-12-26": {
      "post": 533,
      "at": "2026-12-24T14:00:12Z",
@@ -883,43 +841,6 @@
   "alem": {
    "channel": "alem_cinema",
    "days": {
-    "2026-12-25": {
-     "post": 2388,
-     "at": "2026-12-25T11:03:36Z",
-     "split": true,
-     "shows": [
-      {
-       "film": "mayaye",
-       "hall": "A1",
-       "time": "15:00"
-      },
-      {
-       "film": "kifle",
-       "hall": "A2",
-       "time": "16:10"
-      },
-      {
-       "film": "kifle",
-       "hall": "A1",
-       "time": "17:10"
-      },
-      {
-       "film": "kifle",
-       "hall": "A1",
-       "time": "18:20"
-      },
-      {
-       "film": "kifle",
-       "hall": "A2",
-       "time": "19:10"
-      },
-      {
-       "film": "kifle",
-       "hall": "A1",
-       "time": "20:30"
-      }
-     ]
-    },
     "2026-12-27": {
      "post": 2391,
      "at": "2026-12-27T07:18:06Z",
