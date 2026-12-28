@@ -1,5 +1,5 @@
 {
- "read": "2026-12-28T01:21:32Z",
+ "read": "2026-12-28T11:51:47Z",
  "cinemas": {
   "century": {
    "channel": "century_cinema",
@@ -701,62 +701,17 @@
     "2026-12-28": {
      "post": 536,
      "at": "2026-12-27T17:59:47Z",
-     "shows": [
-      {
-       "film": "doomsday",
-       "hall": "R1",
-       "time": "11:00"
-      },
-      {
-       "film": "jumanji",
-       "hall": "R2",
-       "time": "11:00"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R2",
-       "time": "13:30"
-      },
-      {
-       "film": "jumanji",
-       "hall": "R1",
-       "time": "14:00"
-      },
-      {
-       "film": "jumanji",
-       "hall": "R1",
-       "time": "16:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R2",
-       "time": "16:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R1",
-       "time": "18:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R2",
-       "time": "19:00"
-      }
-     ]
+     "unread": true,
+     "shows": []
     },
     "2026-12-29": {
-     "post": 536,
-     "at": "2026-12-27T17:59:47Z",
+     "post": 537,
+     "at": "2026-12-28T11:18:48Z",
      "shows": [
       {
-       "film": "doomsday",
-       "hall": "R1",
-       "time": "11:00"
-      },
-      {
        "film": "jumanji",
-       "hall": "R2",
-       "time": "11:00"
+       "hall": "R1",
+       "time": "13:00"
       },
       {
        "film": "doomsday",
@@ -766,43 +721,38 @@
       {
        "film": "jumanji",
        "hall": "R1",
-       "time": "14:00"
+       "time": "15:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "16:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "17:30"
       },
       {
        "film": "jumanji",
-       "hall": "R1",
-       "time": "16:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R2",
-       "time": "16:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R1",
-       "time": "18:15"
-      },
-      {
-       "film": "doomsday",
        "hall": "R2",
        "time": "19:00"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "20:15"
       }
      ]
     },
     "2026-12-30": {
-     "post": 536,
-     "at": "2026-12-27T17:59:47Z",
+     "post": 537,
+     "at": "2026-12-28T11:18:48Z",
      "shows": [
       {
-       "film": "doomsday",
-       "hall": "R1",
-       "time": "11:00"
-      },
-      {
        "film": "jumanji",
-       "hall": "R2",
-       "time": "11:00"
+       "hall": "R1",
+       "time": "13:00"
       },
       {
        "film": "doomsday",
@@ -812,27 +762,27 @@
       {
        "film": "jumanji",
        "hall": "R1",
-       "time": "14:00"
+       "time": "15:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R2",
+       "time": "16:15"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "17:30"
       },
       {
        "film": "jumanji",
-       "hall": "R1",
-       "time": "16:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R2",
-       "time": "16:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R1",
-       "time": "18:15"
-      },
-      {
-       "film": "doomsday",
        "hall": "R2",
        "time": "19:00"
+      },
+      {
+       "film": "doomsday",
+       "hall": "R1",
+       "time": "20:15"
       }
      ]
     }
