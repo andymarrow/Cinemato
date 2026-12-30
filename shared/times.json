@@ -1,57 +1,9 @@
 {
- "read": "2026-12-30T17:08:41Z",
+ "read": "2026-12-30T23:46:19Z",
  "cinemas": {
   "century": {
    "channel": "century_cinema",
    "days": {
-    "2026-12-28": {
-     "post": 2394,
-     "at": "2026-12-27T16:15:44Z",
-     "shows": [
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "12:00",
-       "format": "2D"
-      },
-      {
-       "film": "birds",
-       "hall": "C3",
-       "time": "13:00",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "15:00",
-       "format": "2D"
-      },
-      {
-       "film": "jumanji",
-       "hall": "C3",
-       "time": "15:00",
-       "format": "2D"
-      },
-      {
-       "film": "jumanji",
-       "hall": "C3",
-       "time": "17:15",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "18:00",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C3",
-       "time": "19:30",
-       "format": "2D"
-      }
-     ]
-    },
     "2026-12-29": {
      "post": 2394,
      "at": "2026-12-27T16:15:44Z",
@@ -149,64 +101,22 @@
      ]
     },
     "2026-12-31": {
-     "post": 2394,
-     "at": "2026-12-27T16:15:44Z",
-     "shows": [
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "12:00",
-       "format": "2D"
-      },
-      {
-       "film": "birds",
-       "hall": "C3",
-       "time": "13:00",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "15:00",
-       "format": "2D"
-      },
-      {
-       "film": "jumanji",
-       "hall": "C3",
-       "time": "15:00",
-       "format": "2D"
-      },
-      {
-       "film": "jumanji",
-       "hall": "C3",
-       "time": "17:15",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "18:00",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C3",
-       "time": "19:30",
-       "format": "2D"
-      }
-     ]
+     "post": 2396,
+     "at": "2026-12-30T19:10:55Z",
+     "unread": true,
+     "shows": []
+    },
+    "2027-01-01": {
+     "post": 2396,
+     "at": "2026-12-30T19:10:55Z",
+     "unread": true,
+     "shows": []
     }
    }
   },
   "gast": {
    "channel": "gastcinema",
    "days": {
-    "2026-12-28": {
-     "post": 4997,
-     "at": "2026-12-27T21:53:38Z",
-     "unread": true,
-     "shows": []
-    },
     "2026-12-29": {
      "post": 4997,
      "at": "2026-12-27T21:53:38Z",
@@ -218,18 +128,24 @@
      "at": "2026-12-27T21:53:38Z",
      "unread": true,
      "shows": []
+    },
+    "2026-12-31": {
+     "post": 4999,
+     "at": "2026-12-30T18:23:12Z",
+     "unread": true,
+     "shows": []
+    },
+    "2027-01-01": {
+     "post": 4999,
+     "at": "2026-12-30T18:23:12Z",
+     "unread": true,
+     "shows": []
     }
    }
   },
   "garad": {
    "channel": "garadmulticinema",
    "days": {
-    "2026-12-28": {
-     "post": 536,
-     "at": "2026-12-27T17:59:47Z",
-     "unread": true,
-     "shows": []
-    },
     "2026-12-29": {
      "post": 537,
      "at": "2026-12-28T11:18:48Z",
@@ -329,12 +245,6 @@
   "alem": {
    "channel": "alem_cinema",
    "days": {
-    "2026-12-28": {
-     "post": 2392,
-     "at": "2026-12-27T16:17:09Z",
-     "unread": true,
-     "shows": []
-    },
     "2026-12-29": {
      "post": 2392,
      "at": "2026-12-27T16:17:09Z",
