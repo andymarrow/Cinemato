@@ -1,57 +1,9 @@
 {
- "read": "2027-01-01T17:36:08Z",
+ "read": "2027-01-01T23:51:04Z",
  "cinemas": {
   "century": {
    "channel": "century_cinema",
    "days": {
-    "2026-12-30": {
-     "post": 2394,
-     "at": "2026-12-27T16:15:44Z",
-     "shows": [
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "12:00",
-       "format": "2D"
-      },
-      {
-       "film": "birds",
-       "hall": "C3",
-       "time": "13:00",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "15:00",
-       "format": "2D"
-      },
-      {
-       "film": "jumanji",
-       "hall": "C3",
-       "time": "15:00",
-       "format": "2D"
-      },
-      {
-       "film": "jumanji",
-       "hall": "C3",
-       "time": "17:15",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C1",
-       "time": "18:00",
-       "format": "2D"
-      },
-      {
-       "film": "doomsday",
-       "hall": "C3",
-       "time": "19:30",
-       "format": "2D"
-      }
-     ]
-    },
     "2026-12-31": {
      "post": 2396,
      "at": "2026-12-30T19:10:55Z",
@@ -75,12 +27,6 @@
   "gast": {
    "channel": "gastcinema",
    "days": {
-    "2026-12-30": {
-     "post": 4997,
-     "at": "2026-12-27T21:53:38Z",
-     "unread": true,
-     "shows": []
-    },
     "2026-12-31": {
      "post": 4999,
      "at": "2026-12-30T18:23:12Z",
@@ -92,53 +38,18 @@
      "at": "2026-12-30T18:23:12Z",
      "unread": true,
      "shows": []
+    },
+    "2027-01-02": {
+     "post": 5002,
+     "at": "2027-01-01T22:01:44Z",
+     "unread": true,
+     "shows": []
     }
    }
   },
   "garad": {
    "channel": "garadmulticinema",
    "days": {
-    "2026-12-30": {
-     "post": 537,
-     "at": "2026-12-28T11:18:48Z",
-     "shows": [
-      {
-       "film": "jumanji",
-       "hall": "R1",
-       "time": "13:00"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R2",
-       "time": "13:30"
-      },
-      {
-       "film": "jumanji",
-       "hall": "R1",
-       "time": "15:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R2",
-       "time": "16:15"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R1",
-       "time": "17:30"
-      },
-      {
-       "film": "jumanji",
-       "hall": "R2",
-       "time": "19:00"
-      },
-      {
-       "film": "doomsday",
-       "hall": "R1",
-       "time": "20:15"
-      }
-     ]
-    },
     "2026-12-31": {
      "post": 540,
      "at": "2026-12-30T13:00:25Z",
@@ -168,12 +79,6 @@
   "alem": {
    "channel": "alem_cinema",
    "days": {
-    "2026-12-30": {
-     "post": 2392,
-     "at": "2026-12-27T16:17:09Z",
-     "unread": true,
-     "shows": []
-    },
     "2026-12-31": {
      "post": 2392,
      "at": "2026-12-27T16:17:09Z",
